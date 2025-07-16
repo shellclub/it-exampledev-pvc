@@ -1,93 +1,296 @@
-# demo-task
+วิธีการทดสอบ
+1 . กำหนด Registry IP  192.168.0.112:5000
+
+2.ทำ insecure-registries  ให้ Docker Engine
+2.1 Docker Desktop บน Windows
+{
+  "builder": {
+    "gc": {
+      "defaultKeepStorage": "20GB",
+      "enabled": true
+    }
+  },
+  "experimental": false,
+  "insecure-registries": [
+    "192.168.0.112:5000"
+  ]
+}
+
+2.2 Linux 
+$ sudo nano /etc/docker/daemon.json
+แล้วคัดลอกด้านล่างนี้ไปใส่
+{
+  "insecure-registries": [
+    "192.168.0.112:5000"
+  ]
+}
+
+3. ทำการ Build และ run ตาม Step โดยอยู่ใน Directory ที่เห็น ./database ./backend ./frontend
+3.1  ทำ Database ก่อน
+docker build -t 192.168.0.112:5000/node-project-database:latest ./database
+docker push 192.168.0.112:5000/node-project-database:latest
+docker run -d --name demo-task-postgres --restart unless-stopped -e POSTGRES_DB=demo_task_db -e POSTGRES_USER=postgres -e POSTGRES_PASSWORD=password -p 5432:5432 192.168.0.112:5000/node-project-database:latest
+
+3.2 ทำ Backend
+docker build -t 192.168.0.112:5000/node-project-backend:latest ./backend
+docker push 192.168.0.112:5000/node-project-backend:latest
+docker run -d --name demo-task-backend --restart unless-stopped -e DATABASE_URL=postgresql://postgres:password@host.docker.internal:5432/demo_task_db?schema=public -p 3000:3000 192.168.0.112:5000/node-project-backend:latest
+
+3.3 ทำ Frontend
+docker build -t 192.168.0.112:5000/node-project-frontend:latest ./frontend
+docker push 192.168.0.112:5000/node-project-frontend:latest
+docker run -d --name demo-task-frontend --restart unless-stopped -p 8080:80 192.168.0.112:5000/node-project-frontend:latest
+
+3.4 ทดสอบโดยเปิด Browser แล้วเรียกผ่าน Port 8080
 
 
+4. หยุดการทำงานของ Container ด้วย
+🔻 4.1. หยุด container
+docker stop demo-task-frontend
+docker stop demo-task-backend
+docker stop demo-task-postgres
+หรือ หยุด container ทั้งหมด
+docker stop $(docker ps -aq)
 
-## Getting started
+🗑️ 4.2. ลบ container
+docker rm demo-task-frontend
+docker rm demo-task-backend
+docker rm demo-task-postgres
+หรือ ลบ container ทั้งหมด
+docker rm $(docker ps -aq)
 
-To make it easy for you to get started with GitLab, here's a list of recommended next steps.
+📦 4.3. ลบ image ทั้งหมด หากไม่ใช้แล้ว
+docker rmi -f $(docker images -q)
 
-Already a pro? Just edit this README.md and make it your own. Want to make it easy? [Use the template at the bottom](#editing-this-readme)!
 
-## Add your files
+5. ใช้ Docker Compose ในการ Start Container
+docker-compose up -d
 
-- [ ] [Create](https://docs.gitlab.com/ee/user/project/repository/web_editor.html#create-a-file) or [upload](https://docs.gitlab.com/ee/user/project/repository/web_editor.html#upload-a-file) files
-- [ ] [Add files using the command line](https://docs.gitlab.com/topics/git/add_files/#add-files-to-a-git-repository) or push an existing Git repository with the following command:
+======================================================================================
+✅ ขั้นตอนการตั้งค่า SSH Key สำหรับ GitLab CI/CD
+เปิด Git Bash บน Windows ถ้าไม่มีให้ติดตั้ง Git for Windows ก่อน
+
+🔧 1. สร้าง SSH Key Pair บนเครื่อง Local ของคุณ
+ssh-keygen -t rsa -b 4096 -C "gitlab-ci-deploy" -f ~/.ssh/gitlab_ci_rsa
+กด Enter ตลอด ไม่ต้องใส่ passphrase
+ไฟล์จะถูกสร้างที่ C:\Users\<ชื่อคุณ>\.ssh\gitlab_ci_rsa (สำหรับ Git Bash)
+🗂️ ไฟล์ที่คุณจะได้:
+gitlab_ci_rsa → ไฟล์ Private Key (ไว้ใส่ใน GitLab CI/CD Variables)
+gitlab_ci_rsa.pub → ไฟล์ Public Key (นำไปใส่ใน ~/.ssh/authorized_keys ของเซิร์ฟเวอร์)
+
+🖥️ 2. นำ Public Key ไปใส่ในเครื่องเซิร์ฟเวอร์ปลายทาง (เช่น VPS, Docker Host)
+ล็อกอินเข้าเซิร์ฟเวอร์ปลายทาง แล้ว:
+mkdir -p ~/.ssh
+nano ~/.ssh/authorized_keys
+แล้ววางเนื้อหา gitlab_ci_rsa.pub ลงไป
+✅ อย่าลืมตั้ง permission:
+chmod 700 ~/.ssh
+chmod 600 ~/.ssh/authorized_keys
+
+
+🔐 3. ตั้งค่า Private Key ใน GitLab CI/CD
+เข้า GitLab ไปที่ [Your Project] → Settings → CI/CD → Variables
+กด Add variable
+Key: SSH_PRIVATE_KEY
+Value: วางเนื้อหา gitlab_ci_rsa (Private Key ทั้งหมด)
+Enable:
+✅ Protected (ถ้าคุณใช้เฉพาะกับ main, develop)
+✅ Masked
+
+✅ ขั้นตอน เปิดใช้งาน SSH key-based authentication บน Ubuntu Server
+1.SSH เข้าเซิร์ฟเวอร์:
+ssh username@your-server-ip
+
+2.แก้ไฟล์ SSH config:
+sudo nano /etc/ssh/sshd_config
+
+3.ตรวจสอบหรือแก้ไขบรรทัดต่อไปนี้ให้เป็น:
+PubkeyAuthentication yes
+AuthorizedKeysFile .ssh/authorized_keys
+PasswordAuthentication no   # (ถ้าต้องการปิดการ login ด้วยรหัสผ่าน)
+
+4.บันทึกแล้วรีสตาร์ต SSH service:
+sudo systemctl restart ssh
+
+✅ ขั้นตอน  ทดสอบ SSH login ด้วย key
+จากเครื่อง GitLab Runner หรือ Windows:
+ssh -i ~/.ssh/gitlab_ci_rsa username@your-server-ip
+หากเข้าสำเร็จโดยไม่ต้องใช้รหัสผ่าน แสดงว่าใช้งานได้แล้ว ✅
+
+🛡️ เพิ่มเติม (ความปลอดภัย):
+หลังจากทดสอบว่าการ login ด้วย key สำเร็จ ค่อย ปิด PasswordAuthentication เพื่อกัน brute-force
+ควรใช้ user ที่ไม่ใช่ root เพื่อ deploy
+
+หากคุณต้องการให้ GitLab CI ใช้ key นี้ auto-deploy ไปยัง server ก็สามารถเพิ่ม key นี้ใน GitLab CI/CD Variables ได้เช่นกัน 
+(ใน Project > Settings > CI/CD > Variables) เช่น:
+SSH_PRIVATE_KEY: เก็บเนื้อหาของ gitlab_ci_rsa
+
+======================================================================================
+# Demo Task App
+
+แอปพลิเคชัน demo-task ที่สร้างด้วย Clean Architecture
+
+## 🚀 ภาพรวม
+
+Demo Task App เป็นแอปพลิเคชันจัดการงานที่สร้างด้วย Clean Architecture โดยใช้:
+- **Backend**: Node.js + Express API
+- **Frontend**: Vue 3 + Vite
+- **Database**: In-memory storage (สำหรับ demo)
+- **Containerization**: Docker
+- **CI/CD**: GitLab CI/CD
+
+## 📁 โครงสร้างโปรเจค
 
 ```
-cd existing_repo
-git remote add origin https://git.itdevclub.com/devops/demo-task.git
-git branch -M main
-git push -uf origin main
+projects/
+├── backend/                 # Backend API
+│   ├── src/
+│   │   ├── controllers/    # Business logic controllers
+│   │   ├── services/       # Business logic services
+│   │   ├── repositories/   # Data access layer
+│   │   ├── routes/         # API routes
+│   │   ├── middleware/     # Express middleware
+│   │   └── index.js        # Entry point
+│   ├── Dockerfile          # Backend container
+│   ├── .gitlab-ci.yml      # CI/CD pipeline
+│   └── package.json
+├── frontend/               # Frontend application
+│   ├── src/
+│   │   ├── components/     # Vue components
+│   │   ├── views/          # Page components
+│   │   ├── stores/         # Pinia stores
+│   │   ├── router/         # Vue Router
+│   │   └── main.js         # Entry point
+│   ├── Dockerfile          # Frontend container
+│   ├── .gitlab-ci.yml      # CI/CD pipeline
+│   └── package.json
+└── database/
 ```
 
-## Integrate with your tools
+## 🛠️ การติดตั้งและรัน
 
-- [ ] [Set up project integrations](https://git.itdevclub.com/devops/demo-task/-/settings/integrations)
+### ข้อกำหนดเบื้องต้น
 
-## Collaborate with your team
+- Node.js 18+
+- Docker และ Docker Compose
+- Git
 
-- [ ] [Invite team members and collaborators](https://docs.gitlab.com/ee/user/project/members/)
-- [ ] [Create a new merge request](https://docs.gitlab.com/ee/user/project/merge_requests/creating_merge_requests.html)
-- [ ] [Automatically close issues from merge requests](https://docs.gitlab.com/ee/user/project/issues/managing_issues.html#closing-issues-automatically)
-- [ ] [Enable merge request approvals](https://docs.gitlab.com/ee/user/project/merge_requests/approvals/)
-- [ ] [Set auto-merge](https://docs.gitlab.com/user/project/merge_requests/auto_merge/)
+### การติดตั้งแบบ Local Development
 
-## Test and Deploy
+#### Backend
 
-Use the built-in continuous integration in GitLab.
+```bash
+cd backend
+npm install
+cp env.example .env
+npm run dev
+```
 
-- [ ] [Get started with GitLab CI/CD](https://docs.gitlab.com/ee/ci/quick_start/)
-- [ ] [Analyze your code for known vulnerabilities with Static Application Security Testing (SAST)](https://docs.gitlab.com/ee/user/application_security/sast/)
-- [ ] [Deploy to Kubernetes, Amazon EC2, or Amazon ECS using Auto Deploy](https://docs.gitlab.com/ee/topics/autodevops/requirements.html)
-- [ ] [Use pull-based deployments for improved Kubernetes management](https://docs.gitlab.com/ee/user/clusters/agent/)
-- [ ] [Set up protected environments](https://docs.gitlab.com/ee/ci/environments/protected_environments.html)
+#### Frontend
 
-***
+```bash
+cd frontend
+npm install
+npm run dev
+```
 
-# Editing this README
+### การรันด้วย Docker
 
-When you're ready to make this README your own, just edit this file and use the handy template below (or feel free to structure it however you want - this is just a starting point!). Thanks to [makeareadme.com](https://www.makeareadme.com/) for this template.
+```bash
+# Build และ run ทั้งหมด
+docker-compose up --build
 
-## Suggestions for a good README
+# หรือแยกกัน
+docker-compose up backend
+docker-compose up frontend
+```
 
-Every project is different, so consider which of these sections apply to yours. The sections used in the template are suggestions for most open source projects. Also keep in mind that while a README can be too long and detailed, too long is better than too short. If you think your README is too long, consider utilizing another form of documentation rather than cutting out information.
+## 🔗 URLs
 
-## Name
-Choose a self-explaining name for your project.
+- **Frontend**: http://localhost:5173 (development) / http://localhost (Docker)
+- **Backend API**: http://localhost:3000/api
+- **Health Check**: http://localhost:3000/health
 
-## Description
-Let people know what your project can do specifically. Provide context and add a link to any reference visitors might be unfamiliar with. A list of Features or a Background subsection can also be added here. If there are alternatives to your project, this is a good place to list differentiating factors.
+## 🔄 CI/CD
 
-## Badges
-On some READMEs, you may see small images that convey metadata, such as whether or not all the tests are passing for the project. You can use Shields to add some to your README. Many services also have instructions for adding a badge.
+โปรเจคนี้ใช้ GitLab CI/CD + Portainer สำหรับ auto deployment:
+- **Staging**: Deploy อัตโนมัติเมื่อ push ไปยัง `develop` branch
+- **Production**: Deploy แบบ manual เมื่อ push ไปยัง `main` branch
+- **Registry**: GitLab Container Registry
+- **Webhook**: Portainer webhook สำหรับ auto update
 
-## Visuals
-Depending on what you are making, it can be a good idea to include screenshots or even a video (you'll frequently see GIFs rather than actual videos). Tools like ttygif can help, but check out Asciinema for a more sophisticated method.
+## 🐳 Docker
 
-## Installation
-Within a particular ecosystem, there may be a common way of installing things, such as using Yarn, NuGet, or Homebrew. However, consider the possibility that whoever is reading your README is a novice and would like more guidance. Listing specific steps helps remove ambiguity and gets people to using your project as quickly as possible. If it only runs in a specific context like a particular programming language version or operating system or has dependencies that have to be installed manually, also add a Requirements subsection.
+### การ Build Images
+```bash
+# Backend
+docker build -t demo-task-backend ./backend
 
-## Usage
-Use examples liberally, and show the expected output if you can. It's helpful to have inline the smallest example of usage that you can demonstrate, while providing links to more sophisticated examples if they are too long to reasonably include in the README.
+# Frontend
+docker build -t demo-task-frontend ./frontend
+```
 
-## Support
-Tell people where they can go to for help. It can be any combination of an issue tracker, a chat room, an email address, etc.
+### การรัน Containers แยกตาม Service
 
-## Roadmap
-If you have ideas for releases in the future, it is a good idea to list them in the README.
+```bash
+# Database
+docker-compose -f docker-compose.database.yml up -d
 
-## Contributing
-State if you are open to contributions and what your requirements are for accepting them.
+# Backend
+docker-compose -f docker-compose.backend.yml up -d
 
-For people who want to make changes to your project, it's helpful to have some documentation on how to get started. Perhaps there is a script that they should run or some environment variables that they need to set. Make these steps explicit. These instructions could also be useful to your future self.
+# Frontend
+docker-compose -f docker-compose.frontend.yml up -d
 
-You can also document commands to lint the code or run tests. These steps help to ensure high code quality and reduce the likelihood that the changes inadvertently break something. Having instructions for running tests is especially helpful if it requires external setup, such as starting a Selenium server for testing in a browser.
+```
 
-## Authors and acknowledgment
-Show your appreciation to those who have contributed to the project.
+### Registry และ Webhook
 
-## License
-For open source projects, say how it is licensed.
+- **Registry**: GitLab Container Registry
+- **Webhook**: Portainer webhook สำหรับ auto deployment
+- **Monitoring**: Portainer dashboard
 
-## Project status
-If you have run out of energy or time for your project, put a note at the top of the README saying that development has slowed down or stopped completely. Someone may choose to fork your project or volunteer to step in as a maintainer or owner, allowing your project to keep going. You can also make an explicit request for maintainers.
+## 🧪 การทดสอบ
+
+### Backend Tests
+
+```bash
+cd backend
+npm test
+npm run test:watch
+```
+
+### Frontend Tests
+
+```bash
+cd frontend
+npm run build
+npm run lint
+```
+
+## 📝 การพัฒนา
+
+### การเพิ่มฟีเจอร์ใหม่
+
+1. **Backend**: สร้าง Controller, Service, Repository
+2. **Frontend**: สร้าง Component/View และ Store
+3. **Tests**: เขียน unit tests
+4. **Documentation**: อัปเดตเอกสาร
+
+### Code Style
+
+- Backend: ESLint configuration
+- Frontend: Prettier + ESLint
+- Commit messages: Conventional Commits
+
+## 🤝 การมีส่วนร่วม
+
+1. Fork โปรเจค
+2. สร้าง feature branch
+3. Commit การเปลี่ยนแปลง
+4. Push ไปยัง branch
+5. สร้าง Pull Request
+
+## 📄 License
+
+MIT License - ดูรายละเอียดใน [LICENSE](LICENSE) file 
