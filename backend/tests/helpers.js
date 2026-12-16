@@ -1,9 +1,11 @@
 /**
  * ตัวช่วยทดสอบ API: เปิดเซิร์ฟเวอร์จริงบนพอร์ตสุ่ม แล้วยิง request ด้วย fetch (มากับ Node)
- * ต้องมี MySQL ที่รัน init.sql แล้ว (docker compose ในโฟลเดอร์ database หรือ npm run db:reset)
+ * ใช้ฐานข้อมูล TEST_DB_NAME (ค่าเริ่มต้น eval_test) ซึ่ง npm test จะรีเซ็ตจาก init.sql ให้ก่อนทุกครั้ง
  */
 require('dotenv').config();
 process.env.JWT_SECRET = process.env.JWT_SECRET || 'test-secret';
+// ใช้ฐานข้อมูลแยกสำหรับทดสอบ — ไม่ยุ่งกับข้อมูลที่ใช้งานอยู่ (ต้องตั้งก่อน require app/db)
+process.env.DB_NAME = process.env.TEST_DB_NAME || 'eval_test';
 
 const app = require('../src/app');
 const { pool } = require('../src/config/db');

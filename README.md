@@ -116,7 +116,7 @@ npm run dev
 
 ```bash
 cd backend
-npm test          # unit + API test (ต้องรันฐานข้อมูลไว้ก่อน)
+npm test          # unit + API test — ใช้ฐานข้อมูล eval_test แยกต่างหาก (รีเซ็ตอัตโนมัติ ไม่กระทบข้อมูลที่ใช้งาน)
 npm run test:unit # เฉพาะ unit test ไม่ต้องใช้ฐานข้อมูล
 npm run lint
 
@@ -127,7 +127,8 @@ npm run build
 
 เคสที่ทดสอบแล้ว (70 tests): login ถูก/ผิด/ไม่กรอก (7.1), เพิ่มผู้ใช้/รอบ/ตัวชี้วัด/มอบหมาย (7.2), แก้ไขแล้วอ่านกลับ (7.3), validate ช่องว่าง/อีเมล/ความยาว/วันที่/น้ำหนักรวม (7.4), คำนวณคะแนนถ่วงน้ำหนัก/ร้อยละ/สถานะรอบ (7.5), GET/POST/PUT/DELETE (7.6), อัปโหลดไฟล์ถูก/ผิดประเภท, ขั้นตอนประเมินตนเอง → กรรมการให้คะแนน → ลายเซ็น → ยืนยันผล, สิทธิ์ 401/403/404/409, ปิดรอบแล้วบันทึกไม่ได้
 
-> `tests/api/reports.test.js` ตรวจคะแนนจากข้อมูลตัวอย่างใน `init.sql` จึงควรรัน `npm run db:reset` ก่อน `npm test`
+> ฐานข้อมูล `eval_test` ถูกสร้างอัตโนมัติเมื่อสร้าง container ฐานข้อมูลครั้งแรก ถ้าใช้ volume เดิมที่สร้างก่อนหน้านี้ ให้สร้างเองครั้งเดียว:
+> `docker exec eval-mysql mariadb -uroot -prootpass -e "CREATE DATABASE IF NOT EXISTS eval_test; GRANT ALL ON eval_test.* TO 'eval_user'@'%';"`
 
 ---
 

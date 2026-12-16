@@ -36,6 +36,7 @@ test_backend:
     MARIADB_PASSWORD: eval_pass
     DB_HOST: mysql
     DB_NAME: eval_db
+    TEST_DB_NAME: eval_db     # ใน CI ใช้ฐานข้อมูลของ service ได้เลย (สร้างใหม่ทุก job)
     DB_USER: eval_user
     DB_PASSWORD: eval_pass
     JWT_SECRET: ci-test-secret
@@ -46,8 +47,7 @@ test_backend:
     - cd backend
     - npm ci
     - npm run lint
-    - npm run db:reset        # สร้างตาราง + ข้อมูลตัวอย่างจาก database/init.sql
-    - npm run test:ci
+    - npm run test:ci         # รีเซ็ตฐานข้อมูลทดสอบจาก database/init.sql แล้วรัน test
   artifacts:
     when: always
     reports:
