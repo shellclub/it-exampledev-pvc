@@ -61,4 +61,19 @@ const evidenceUpload = createUploader({ folder: 'evidences', kinds: ['pdf', 'ima
 // ลายเซ็นกรรมการ: รูปภาพ ≤ 2 MB (ฟิลด์ "signature")
 const signatureUpload = createUploader({ folder: 'signatures', kinds: ['image'], maxSizeMb: 2, field: 'signature' });
 
-module.exports = { createUploader, evidenceUpload, signatureUpload };
+// ไฟล์สำรองข้อมูล (.json) — เก็บใน memory ไม่บันทึกลงดิสก์ (ฟิลด์ "file", ไม่เกิน 100 MB)
+const backupMulter = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 100 * 1024 * 1024, files: 1 },
+  fileFilter: (req, file, cb) => {
+    if (path.extname(file.originalname).toLowerCase() === '.json') return cb(null, true);
+    return cb(AppError.badRequest('ไฟล์สำรองต้องเป็นไฟล์ .json'));
+  },
+});
+const backupUpload = (req, res, next) =>
+  backupMulter.single('file')(req, res, (err) => {
+    if (err?.code === 'LIMIT_FILE_SIZE') return next(AppError.badRequest('ไฟล์สำรองต้องไม่เกิน 100 MB'));
+    return next(err);
+  });
+
+module.exports = { createUploader, evidenceUpload, signatureUpload, backupUpload };

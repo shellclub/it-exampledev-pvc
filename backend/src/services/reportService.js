@@ -12,6 +12,7 @@ const round2 = (n) => Math.round(n * 100) / 100;
 function resultFor(indicators, scoreByIndicator) {
   return calculateWeightedScore(
     indicators.map((i) => ({ weight: i.weight, evalType: i.evalType, score: scoreByIndicator.get(i.id) ?? null })),
+    { skipInvalid: true },
   );
 }
 

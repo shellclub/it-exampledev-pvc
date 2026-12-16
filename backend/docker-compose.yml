@@ -20,12 +20,14 @@ services:
       - "3000:3000"
     volumes:
       - uploads_data:/app/uploads
+      - backups_data:/app/backups
     networks:
       - eval-network
     restart: unless-stopped
 
 volumes:
   uploads_data:
+  backups_data:
 
 networks:
   eval-network:

@@ -2,7 +2,7 @@
 
 Base URL: `http://localhost:3000/api` (ผ่าน frontend/nginx ใช้ `/api`)
 
-> สถานะเอกสาร: **เฟส 4** ครบทั้ง 3 บทบาท (ฝ่ายบุคลากร, ผู้รับการประเมิน, กรรมการ) ส่วนโจทย์พิเศษจะเพิ่มในเฟส 5
+> สถานะเอกสาร: **เฟส 5** ครบทั้ง 3 บทบาท และโจทย์พิเศษ (Dashboard, ตรวจสอบข้อมูล, รายงานสรุป/CSV, Backup/Restore)
 
 ## 1. หลักการออกแบบ
 
@@ -367,8 +367,56 @@ curl -X POST http://localhost:3000/api/me/indicators/1/evidences \
 > **หมายเหตุด้านความปลอดภัยของไฟล์**: ไฟล์ใน `/uploads` เปิดได้โดยไม่ต้องใช้ token เพราะลิงก์ในหน้าเว็บแนบ header ไม่ได้
 > แต่ชื่อไฟล์ถูกสุ่มใหม่ (เวลา + 16 hex) จึงเดา URL ไม่ได้ ถ้าต้องการปลอดภัยกว่านี้ให้ทำ endpoint ดาวน์โหลดที่ตรวจ JWT แทน
 
-## 4. Endpoint ที่จะเพิ่มในเฟสถัดไป
+### 3.11 โจทย์พิเศษ (ส่วนที่ 8) 🛡️
 
-| เฟส | Endpoint |
-|---|---|
-| 5 โจทย์พิเศษ | `GET /dashboard/stats`, `GET /backup`, `POST /restore` |
+ทุก endpoint รับ `?periodId=` ถ้าไม่ระบุจะใช้รอบที่เปิดอยู่
+
+| Method | Path | เกณฑ์ | คำอธิบาย |
+|---|---|---|---|
+| GET | `/dashboard` | 8.1 | `totals`, `assignmentStatus`, `selfAssessment`, `results`, `gradeDistribution`, `topicAverages`, `departments`, `recentSubmissions` |
+| GET | `/reports/validation` | 8.2 | ตรวจความถูกต้องของข้อมูลทั้งรอบ: `ok`, `summary` {error, warning, info}, `issues[]` {level, code, message, count, items} |
+| GET | `/reports/summary` | 8.5 | รายงานสรุปผลทุกคน เรียงตามคะแนนพร้อม `rank` (คะแนนเท่ากันได้อันดับเดียวกัน) และ `stats` |
+| GET | `/reports/summary/export` | 8.5 | **ดาวน์โหลด CSV** (`text/csv`, มี BOM ให้ Excel อ่านภาษาไทยได้) |
+| GET | `/backup?files=0\|1` | 8.3 | **ดาวน์โหลดไฟล์สำรอง** JSON ทุกตาราง + ไฟล์อัปโหลด (base64) ส่ง `files=0` ถ้าไม่ต้องการรวมไฟล์ |
+| POST | `/backup/restore` | 8.4 | กู้คืนจากไฟล์ (multipart, ฟิลด์ `file`, `.json` ≤ 100 MB) |
+| GET | `/backup/snapshots` | 8.3 | รายการไฟล์สำรองบนเซิร์ฟเวอร์ |
+| POST | `/backup/snapshots` | 8.3 | สำรองเก็บไว้บนเซิร์ฟเวอร์ |
+| GET | `/backup/snapshots/{name}` | 8.3 | ดาวน์โหลดไฟล์สำรองบนเซิร์ฟเวอร์ |
+| POST | `/backup/snapshots/{name}/restore` | 8.4 | กู้คืนจากไฟล์บนเซิร์ฟเวอร์ |
+| DELETE | `/backup/snapshots/{name}` | | ลบไฟล์สำรอง |
+
+**สิ่งที่ตรวจในหน้าตรวจสอบข้อมูล (`code`)**
+
+| ระดับ | code | ความหมาย |
+|---|---|---|
+| error | `NO_INDICATORS` / `WEIGHT_NOT_100` | ยังไม่มีตัวชี้วัด หรือน้ำหนักรวมไม่เท่ากับ 100 |
+| error | `INVALID_SCORE` | คะแนนไม่ตรงกับรูปแบบตัวชี้วัด (ไม่ถูกนำไปคำนวณ) |
+| error | `NO_COMMITTEE` | ผู้รับการประเมินที่ยังไม่มีกรรมการ |
+| error | `MISSING_FILE` | ไฟล์หลักฐานหรือลายเซ็นที่อ้างอิงใน DB แต่ไม่มีบนเซิร์ฟเวอร์ |
+| warning | `EMPTY_TOPIC` / `NO_CHAIR` | หัวข้อที่ไม่มีตัวชี้วัด / ผู้รับการประเมินที่ไม่มีประธาน |
+| warning | `SUBMITTED_INCOMPLETE` | ยืนยันผลแล้วแต่คะแนนไม่ครบหรือไม่มีลายเซ็น |
+| warning | `PERIOD_CLOSED_PENDING` | รอบปิดแล้วแต่ยังมีกรรมการไม่ยืนยันผล |
+| info | `IDLE_EVALUATOR` / `SELF_INCOMPLETE` / `MUST_CHANGE_PASSWORD` | ข้อมูลประกอบการติดตาม |
+
+**ขั้นตอนการกู้คืน (ปลอดภัยไว้ก่อน)**
+1. ตรวจไฟล์: `app`, `version`, มีครบทุกตาราง, id ไม่ซ้ำ, ต้องมี admin อย่างน้อย 1 คน, **foreign key ทุกคู่อ้างถึงข้อมูลที่มีอยู่จริง**, path ไฟล์ปลอดภัย ถ้าไม่ผ่านได้ 400 และข้อมูลเดิมไม่ถูกแตะ
+2. สำรองข้อมูลปัจจุบันอัตโนมัติ (`auto-before-restore-*.json`)
+3. ล้างและใส่ข้อมูลใหม่ใน **transaction เดียว** ถ้าผิดพลาดกลางทางจะ rollback ทั้งหมด
+4. เขียนไฟล์อัปโหลดกลับ
+
+```json
+// 200  POST /backup/restore
+{ "status": "success", "message": "กู้คืนข้อมูลเรียบร้อย",
+  "data": { "restoredFrom": "2026-12-16T04:12:30.000Z",
+            "counts": { "users": 5, "evaluation_periods": 1, "topics": 2, "indicators": 4, "assignments": 3,
+                        "self_assessments": 3, "evidences": 4, "evaluator_scores": 6 },
+            "files": 0, "safetySnapshot": "auto-before-restore-2026-12-16T04-12-35.json" } }
+// 400  ความสัมพันธ์ในไฟล์ไม่ถูกต้อง
+{ "status": "error", "message": "ไฟล์สำรองไม่ถูกต้อง ยกเลิกการกู้คืน",
+  "errors": [{ "field": "tables.topics.period_id", "message": "topics.period_id อ้างถึง evaluation_periods ที่ไม่มีอยู่ 1 รายการ (id: 1)" }] }
+```
+
+## 4. ข้อจำกัดที่ทราบ
+
+- ไฟล์ใน `/uploads` เปิดได้โดยไม่ต้องใช้ token (ดูหมายเหตุใน 3.10)
+- ไฟล์สำรองมี hash รหัสผ่านของผู้ใช้ทุกคน จึงควรเก็บไฟล์ไว้ในที่ปลอดภัย

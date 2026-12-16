@@ -114,3 +114,6 @@ Thumbs.db
 uploads/*
 !uploads/.gitkeep
 test-results.xml
+
+# ไฟล์สำรองข้อมูลบนเซิร์ฟเวอร์
+backups/

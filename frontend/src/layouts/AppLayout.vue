@@ -124,6 +124,24 @@ const MENU = [
     roles: ['admin'],
   },
   {
+    to: 'admin-summary',
+    title: 'รายงานสรุปผล',
+    icon: 'mdi-file-table',
+    roles: ['admin'],
+  },
+  {
+    to: 'admin-validation',
+    title: 'ตรวจสอบข้อมูล',
+    icon: 'mdi-shield-check',
+    roles: ['admin'],
+  },
+  {
+    to: 'admin-backup',
+    title: 'สำรอง/กู้คืนข้อมูล',
+    icon: 'mdi-database-sync',
+    roles: ['admin'],
+  },
+  {
     to: 'admin-users',
     title: 'จัดการผู้ใช้งาน',
     icon: 'mdi-account-group',

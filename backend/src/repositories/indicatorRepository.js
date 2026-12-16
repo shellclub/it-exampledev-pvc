@@ -51,6 +51,17 @@ async function sumWeightByPeriod(periodId, excludeId = 0) {
   return Number(row.total);
 }
 
+/** จำนวนคะแนนที่บันทึกแล้วของตัวชี้วัด (ทั้งประเมินตนเองและกรรมการ) */
+async function countScores(id) {
+  const [row] = await query(
+    `SELECT
+       (SELECT COUNT(*) FROM self_assessments WHERE indicator_id = ? AND score IS NOT NULL) +
+       (SELECT COUNT(*) FROM evaluator_scores WHERE indicator_id = ? AND score IS NOT NULL) AS total`,
+    [id, id],
+  );
+  return Number(row.total);
+}
+
 const FIELDS = {
   topicId: 'topic_id',
   name: 'name',
@@ -89,4 +100,4 @@ async function remove(id) {
   return result.affectedRows > 0;
 }
 
-module.exports = { findByPeriod, findByTopic, findById, sumWeightByPeriod, create, update, remove };
+module.exports = { findByPeriod, findByTopic, findById, sumWeightByPeriod, countScores, create, update, remove };

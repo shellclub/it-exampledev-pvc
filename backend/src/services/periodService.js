@@ -129,6 +129,12 @@ async function updateIndicator(id, data) {
     periodId = topic.periodId;
   }
   if (data.weight !== undefined) await assertWeightFits(periodId, data.weight, id);
+  // เปลี่ยนรูปแบบหลังมีคะแนนแล้ว → คะแนนเดิมจะผิดช่วง (เช่น 3 ในแบบ มี/ไม่มี) จึงไม่อนุญาต
+  if (data.evalType && data.evalType !== existing.evalType && (await indicatorRepository.countScores(id)) > 0) {
+    throw AppError.badRequest('ตัวชี้วัดนี้มีการให้คะแนนแล้ว ไม่สามารถเปลี่ยนรูปแบบการประเมินได้', [
+      { field: 'evalType', message: 'มีการให้คะแนนแล้ว เปลี่ยนรูปแบบไม่ได้' },
+    ]);
+  }
   return indicatorRepository.update(id, data);
 }
 

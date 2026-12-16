@@ -42,20 +42,30 @@ docker compose up -d --no-build
 
 แล้วเปิด `http://<IP>:8080`
 
-## 4. หยุด / ลบ
+## 4. ข้อมูลที่เก็บใน Docker volume
+
+| volume | เก็บอะไร |
+|---|---|
+| `mysql_data` | ฐานข้อมูล (`eval_db` ใช้งานจริง, `eval_test` สำหรับ npm test) |
+| `uploads_data` | ไฟล์หลักฐานและลายเซ็น |
+| `backups_data` | ไฟล์สำรองข้อมูลที่เก็บไว้บนเซิร์ฟเวอร์ (หน้า "สำรอง/กู้คืนข้อมูล") |
+
+ก่อน deploy เวอร์ชันใหม่ แนะนำให้กด "ดาวน์โหลดไฟล์สำรอง" เก็บไว้ทุกครั้ง
+
+## 5. หยุด / ลบ
 
 ```bash
 docker compose down           # หยุดและลบ container (ข้อมูลใน volume ยังอยู่)
-docker compose down -v        # ลบข้อมูลฐานข้อมูลและไฟล์อัปโหลดด้วย (ระวัง!)
+docker compose down -v        # ลบข้อมูลฐานข้อมูล ไฟล์อัปโหลด และไฟล์สำรองบนเซิร์ฟเวอร์ด้วย (ระวัง!)
 ```
 
 ---
 
-## 5. ตั้งค่า SSH Key สำหรับ GitLab CI/CD
+## 6. ตั้งค่า SSH Key สำหรับ GitLab CI/CD
 
 เปิด Git Bash บน Windows (ถ้ายังไม่มี ให้ติดตั้ง Git for Windows ก่อน)
 
-### 5.1 สร้าง SSH Key Pair บนเครื่องตัวเอง
+### 6.1 สร้าง SSH Key Pair บนเครื่องตัวเอง
 
 ```bash
 ssh-keygen -t ed25519 -C "gitlab-ci-deploy" -f ~/.ssh/gitlab_ci
@@ -65,7 +75,7 @@ ssh-keygen -t ed25519 -C "gitlab-ci-deploy" -f ~/.ssh/gitlab_ci
 - `gitlab_ci` คือ Private Key ใช้ใส่ใน GitLab CI/CD Variables
 - `gitlab_ci.pub` คือ Public Key ใช้ใส่ใน `~/.ssh/authorized_keys` ของเซิร์ฟเวอร์
 
-### 5.2 ใส่ Public Key ในเซิร์ฟเวอร์ปลายทาง
+### 6.2 ใส่ Public Key ในเซิร์ฟเวอร์ปลายทาง
 
 ```bash
 mkdir -p ~/.ssh && nano ~/.ssh/authorized_keys   # วางเนื้อหา gitlab_ci.pub
@@ -74,7 +84,7 @@ chmod 700 ~/.ssh && chmod 600 ~/.ssh/authorized_keys
 
 ผู้ใช้ที่ใช้ deploy ต้องสั่ง docker ได้ (`sudo usermod -aG docker <user>`) แนะนำให้ใช้ user อื่นที่ไม่ใช่ root
 
-### 5.3 ตั้ง CI/CD Variables ใน GitLab
+### 6.3 ตั้ง CI/CD Variables ใน GitLab
 
 ไปที่ Project → Settings → CI/CD → Variables
 
@@ -86,7 +96,7 @@ chmod 700 ~/.ssh && chmod 600 ~/.ssh/authorized_keys
 | `JWT_SECRET` | ข้อความสุ่มยาว ๆ | Masked |
 | `DB_PASSWORD` / `DB_ROOT_PASSWORD` | รหัสผ่านฐานข้อมูล | Masked |
 
-### 5.4 เปิด SSH key-based authentication (Ubuntu Server)
+### 6.4 เปิด SSH key-based authentication (Ubuntu Server)
 
 ```bash
 sudo nano /etc/ssh/sshd_config
@@ -98,7 +108,7 @@ sudo systemctl restart ssh
 
 ทดสอบด้วย `ssh -i ~/.ssh/gitlab_ci user@172.16.3.10` ถ้าเข้าได้โดยไม่ถามรหัสผ่าน แสดงว่าใช้งานได้
 
-## 6. Pipeline ทำอะไรบ้าง
+## 7. Pipeline ทำอะไรบ้าง
 
 | Stage | Job | ทำงานเมื่อ |
 |---|---|---|

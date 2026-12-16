@@ -52,6 +52,14 @@ async function apiForm(method, path, { token, fields = {}, file } = {}) {
   return { status: res.status, body: await res.json() };
 }
 
+/** เรียก API ที่ตอบเป็นไฟล์ (CSV/JSON download) → { status, headers, text } */
+async function apiText(method, path, { token } = {}) {
+  const res = await fetch(baseUrl + path, { method, headers: token ? { Authorization: `Bearer ${token}` } : {} });
+  // ignoreBOM: true → เก็บ BOM ไว้ (res.text() จะตัดทิ้ง) เพื่อตรวจไฟล์ CSV สำหรับ Excel ได้
+  const text = new TextDecoder('utf-8', { ignoreBOM: true }).decode(await res.arrayBuffer());
+  return { status: res.status, headers: res.headers, text };
+}
+
 /** ดึงไฟล์ static (เช่น /uploads/...) */
 async function getRaw(urlPath) {
   const res = await fetch(baseUrl.replace(/\/api$/, '') + urlPath);
@@ -76,4 +84,4 @@ async function createUser(adminToken, role, label) {
   return { id: created.body.data.id, email, token: changed.body.data.token };
 }
 
-module.exports = { start, stop, api, apiForm, getRaw, loginAs, createUser, ADMIN, pool };
+module.exports = { start, stop, api, apiForm, apiText, getRaw, loginAs, createUser, ADMIN, pool };

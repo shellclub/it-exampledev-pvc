@@ -49,3 +49,14 @@ test('progressPercent และ gradeOf', () => {
   assert.equal(gradeOf(95), 'ดีเยี่ยม');
   assert.equal(gradeOf(59.99), 'ต้องปรับปรุง');
 });
+
+test('skipInvalid: คะแนนผิดช่วงถูกข้าม (ไม่ throw) — ใช้ในรายงาน', () => {
+  const r = calculateWeightedScore(
+    [
+      { weight: 50, evalType: 'yes_no', score: 3 }, // ผิดช่วง
+      { weight: 50, evalType: 'scale_4', score: 4 },
+    ],
+    { skipInvalid: true },
+  );
+  assert.deepEqual(r, { total: 50, maxTotal: 100, percent: 50, scoredCount: 1 });
+});

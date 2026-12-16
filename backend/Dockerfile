@@ -8,8 +8,8 @@ RUN npm ci --omit=dev
 
 COPY src ./src
 
-# โฟลเดอร์เก็บไฟล์อัปโหลด — ให้ user "node" (ไม่ใช่ root) เขียนได้
-RUN mkdir -p uploads && chown -R node:node /app
+# โฟลเดอร์ไฟล์อัปโหลด/ไฟล์สำรอง — ให้ user "node" (ไม่ใช่ root) เขียนได้
+RUN mkdir -p uploads backups && chown -R node:node /app
 USER node
 
 EXPOSE 3000

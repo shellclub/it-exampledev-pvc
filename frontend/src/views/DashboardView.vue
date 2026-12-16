@@ -28,38 +28,10 @@
     }}</v-alert>
 
     <!-- ฝ่ายบุคลากร -->
-    <template v-if="auth.role === 'admin'">
-      <v-row>
-        <v-col
-          v-for="card in adminCards"
-          :key="card.label"
-          cols="12"
-          sm="6"
-          md="3"
-        >
-          <v-card :to="card.to">
-            <v-card-text class="d-flex align-center">
-              <v-avatar
-                :color="card.color"
-                variant="tonal"
-                size="48"
-                class="mr-4"
-                ><v-icon :icon="card.icon"
-              /></v-avatar>
-              <div>
-                <div class="text-caption text-medium-emphasis">
-                  {{ card.label }}
-                </div>
-                <div class="text-h5 font-weight-bold">{{ card.value }}</div>
-              </div>
-            </v-card-text>
-          </v-card>
-        </v-col>
-      </v-row>
-    </template>
+    <AdminDashboard v-if="auth.role === 'admin'" />
 
     <!-- ผู้รับการประเมิน -->
-    <template v-else-if="auth.role === 'evaluatee' && evaluatee">
+    <template v-if="auth.role === 'evaluatee' && evaluatee">
       <v-card class="mb-4">
         <v-card-text>
           <div class="text-subtitle-2 text-medium-emphasis">
@@ -176,75 +148,19 @@ import { useAuthStore } from '@/stores/auth';
 import api, { errorMessage } from '@/services/api';
 import { ASSIGNMENT_STATUS, COMMITTEE_ROLES, ROLES } from '@/utils/labels';
 import { formatNumber, progressColor } from '@/utils/format';
+import AdminDashboard from '@/components/AdminDashboard.vue';
 
 const auth = useAuthStore();
 const roleInfo = computed(() => ROLES[auth.role] || {});
 const loading = ref(false);
 const error = ref('');
 
-const admin = ref(null);
 const evaluatee = ref(null);
 const evaluator = ref(null);
-
-const adminCards = computed(() => {
-  if (!admin.value) return [];
-  const { users, progress } = admin.value;
-  const st = progress?.summary.assignmentStatus;
-  return [
-    {
-      label: 'ผู้รับการประเมิน',
-      value: users.evaluatee,
-      icon: 'mdi-account-school',
-      color: 'success',
-      to: { name: 'admin-users' },
-    },
-    {
-      label: 'กรรมการผู้ประเมิน',
-      value: users.evaluator,
-      icon: 'mdi-account-check',
-      color: 'warning',
-      to: { name: 'admin-users' },
-    },
-    {
-      label: 'บันทึกข้อมูลเฉลี่ย',
-      value: progress
-        ? `${formatNumber(progress.summary.averageProgress)}%`
-        : '-',
-      icon: 'mdi-progress-check',
-      color: 'info',
-      to: { name: 'admin-progress' },
-    },
-    {
-      label: 'กรรมการยืนยันผลแล้ว',
-      value: st
-        ? `${st.submitted}/${st.pending + st.draft + st.submitted}`
-        : '-',
-      icon: 'mdi-check-decagram',
-      color: 'primary',
-      to: { name: 'admin-progress' },
-    },
-  ];
-});
-
-async function loadAdmin() {
-  const roles = ['evaluatee', 'evaluator'];
-  const [ee, ev, progress] = await Promise.all([
-    ...roles.map(role => api.get('/users', { params: { role, limit: 1 } })),
-    api.get('/reports/progress').catch(() => null), // ยังไม่มีรอบการประเมิน
-  ]);
-  admin.value = {
-    users: {
-      evaluatee: ee.data.data.pagination.total,
-      evaluator: ev.data.data.pagination.total,
-    },
-    progress: progress?.data.data || null,
-  };
-}
 
 onMounted(async () => {
   loading.value = true;
   try {
-    if (auth.role === 'admin') await loadAdmin();
     if (auth.role === 'evaluatee')
       evaluatee.value = (await api.get('/me/evaluation')).data.data;
     if (auth.role === 'evaluator')

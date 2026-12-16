@@ -10,7 +10,7 @@ function notFoundHandler(req, res) {
 // eslint-disable-next-line no-unused-vars
 function errorHandler(err, req, res, next) {
   // request ล้มเหลว → ลบไฟล์ที่ multer บันทึกไว้แล้ว ไม่ให้เหลือไฟล์ขยะ
-  if (req.file) removeUpload(relativeFromUpload(req.file));
+  if (req.file?.path) removeUpload(relativeFromUpload(req.file));
 
   // error ที่เราตั้งใจโยนเอง (AppError)
   if (err.statusCode) {

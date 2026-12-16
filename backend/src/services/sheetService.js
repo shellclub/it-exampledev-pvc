@@ -71,10 +71,10 @@ async function buildSheet({ periodId, evaluateeId, assignmentId }) {
       percent: progressPercent(scoredCount, flat.length),
       completePercent: progressPercent(completeCount, flat.length),
     },
-    selfResult: calculateWeightedScore(toScoreInput('selfScore')),
+    selfResult: calculateWeightedScore(toScoreInput('selfScore'), { skipInvalid: true }),
   };
   if (assignmentId) {
-    sheet.evaluatorResult = calculateWeightedScore(toScoreInput('evaluatorScore'));
+    sheet.evaluatorResult = calculateWeightedScore(toScoreInput('evaluatorScore'), { skipInvalid: true });
     sheet.evaluatorScoredCount = flat.filter((i) => i.evaluatorScore !== null).length;
   }
   return { sheet, indicators: flat };

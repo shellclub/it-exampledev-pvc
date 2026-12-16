@@ -72,6 +72,24 @@ const routes = [
         component: () => import('@/views/ReportView.vue'),
         meta: { title: 'รายงานผลการประเมินรายบุคคล', roles: ['admin'] },
       },
+      {
+        path: 'admin/reports/summary',
+        name: 'admin-summary',
+        component: () => import('@/views/admin/SummaryReportView.vue'),
+        meta: { title: 'รายงานสรุปผลการประเมิน', roles: ['admin'] },
+      },
+      {
+        path: 'admin/validation',
+        name: 'admin-validation',
+        component: () => import('@/views/admin/ValidationView.vue'),
+        meta: { title: 'ตรวจสอบความถูกต้องของข้อมูล', roles: ['admin'] },
+      },
+      {
+        path: 'admin/backup',
+        name: 'admin-backup',
+        component: () => import('@/views/admin/BackupView.vue'),
+        meta: { title: 'สำรองและกู้คืนข้อมูล', roles: ['admin'] },
+      },
       // ───── ผู้รับการประเมิน ─────
       {
         path: 'my-evaluation',

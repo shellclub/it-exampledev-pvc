@@ -23,9 +23,11 @@ function isValidScore(evalType, score) {
 
 /**
  * @param {Array<{weight:number|string, evalType:string, score:number|null}>} items
+ * @param {{ skipInvalid?: boolean }} options  skipInvalid = ข้ามคะแนนที่ผิดช่วง (ไม่ throw) — ใช้ในรายงาน
+ *        เพื่อไม่ให้ข้อมูลเสียแถวเดียวทำให้รายงานทั้งหน้าใช้ไม่ได้ (หน้า "ตรวจสอบข้อมูล" จะแจ้งให้แก้)
  * @returns {{ total:number, maxTotal:number, percent:number, scoredCount:number }}
  */
-function calculateWeightedScore(items) {
+function calculateWeightedScore(items, { skipInvalid = false } = {}) {
   let total = 0;
   let maxTotal = 0;
   let scoredCount = 0;
@@ -35,6 +37,7 @@ function calculateWeightedScore(items) {
     maxTotal += weight;
     if (item.score === null || item.score === undefined) continue;
     if (!isValidScore(item.evalType, item.score)) {
+      if (skipInvalid) continue;
       throw new Error(`คะแนน ${item.score} ไม่ถูกต้องสำหรับรูปแบบ ${item.evalType}`);
     }
     total += (item.score / maxScoreOf(item.evalType)) * weight;

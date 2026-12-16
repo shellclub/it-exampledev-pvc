@@ -23,7 +23,11 @@ router.use('/periods', evaluation.periods);
 router.use('/topics', evaluation.topics);
 router.use('/indicators', evaluation.indicators);
 router.use('/assignments', require('./assignmentRoutes'));
+const adminTools = require('./adminToolRoutes');
+router.use('/reports', adminTools.reports); // /summary, /validation (ต้องมาก่อน /evaluatees/:id)
 router.use('/reports', require('./reportRoutes'));
+router.use('/dashboard', adminTools.dashboard);
+router.use('/backup', adminTools.backups);
 router.use('/me', require('./meRoutes'));
 router.use('/evaluator', require('./evaluatorRoutes'));
 

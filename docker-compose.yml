@@ -59,6 +59,7 @@ services:
       - "3000:3000"
     volumes:
       - uploads_data:/app/uploads
+      - backups_data:/app/backups
     depends_on:
       mysql:
         condition: service_healthy
@@ -78,6 +79,7 @@ services:
 volumes:
   mysql_data:
   uploads_data:
+  backups_data:
 
 networks:
   eval-network:

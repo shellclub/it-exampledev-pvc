@@ -24,6 +24,7 @@ async function listMine(userId, periodId) {
     );
     const result = calculateWeightedScore(
       indicators.map((i) => ({ weight: i.weight, evalType: i.evalType, score: mine.get(i.id) ?? null })),
+      { skipInvalid: true },
     );
     return {
       id: a.id,
