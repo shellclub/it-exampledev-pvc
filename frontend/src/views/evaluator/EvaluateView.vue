@@ -336,21 +336,24 @@
           >
         </span>
         <v-spacer />
-        <v-btn
-          variant="tonal"
-          prepend-icon="mdi-content-save-edit"
-          :loading="saving"
-          :disabled="!dirty"
-          @click="saveDraft()"
-          >บันทึกร่าง</v-btn
-        >
-        <v-btn
-          color="success"
-          variant="flat"
-          prepend-icon="mdi-send-check"
-          @click="openSubmit"
-          >ยืนยันและส่งผล</v-btn
-        >
+        <!-- จอมือถือ: ปุ่มเต็มความกว้างในแถวเดียวกัน -->
+        <div class="footer-actions">
+          <v-btn
+            variant="tonal"
+            prepend-icon="mdi-content-save-edit"
+            :loading="saving"
+            :disabled="!dirty"
+            @click="saveDraft()"
+            >บันทึกร่าง</v-btn
+          >
+          <v-btn
+            color="success"
+            variant="flat"
+            prepend-icon="mdi-send-check"
+            @click="openSubmit"
+            >ยืนยันและส่งผล</v-btn
+          >
+        </div>
       </v-footer>
     </template>
 
@@ -601,6 +604,18 @@ onBeforeRouteLeave(
   max-height: 90px;
   max-width: 260px;
   border-bottom: 1px dotted #999;
+}
+.footer-actions {
+  display: flex;
+  gap: 8px;
+}
+@media (max-width: 599px) {
+  .footer-actions {
+    width: 100%;
+  }
+  .footer-actions .v-btn {
+    flex: 1;
+  }
 }
 .border-warning {
   border: 2px solid rgb(var(--v-theme-warning)) !important;

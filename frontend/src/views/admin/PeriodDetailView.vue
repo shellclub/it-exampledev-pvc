@@ -130,7 +130,72 @@
               >
             </div>
 
-            <v-table density="comfortable" class="border rounded">
+            <!-- จอมือถือ: แสดงเป็นรายการ (ตารางหลายคอลัมน์จะถูกบีบจนอ่านไม่ได้) -->
+            <div v-if="smAndDown">
+              <div
+                v-if="!topic.indicators.length"
+                class="text-center text-medium-emphasis py-4"
+              >
+                ยังไม่มีตัวชี้วัด
+              </div>
+              <v-sheet
+                v-for="(ind, i) in topic.indicators"
+                :key="ind.id"
+                border
+                rounded
+                class="pa-3 mb-2"
+              >
+                <div class="d-flex align-start ga-2">
+                  <div class="flex-grow-1">
+                    <div class="font-weight-medium">
+                      {{ index + 1 }}.{{ i + 1 }} {{ ind.name }}
+                    </div>
+                    <div
+                      v-if="ind.description"
+                      class="text-caption text-medium-emphasis"
+                    >
+                      {{ ind.description }}
+                    </div>
+                  </div>
+                  <v-btn
+                    icon="mdi-pencil"
+                    size="small"
+                    variant="text"
+                    title="แก้ไข"
+                    @click="openIndicator(ind)"
+                  />
+                  <v-btn
+                    icon="mdi-delete"
+                    size="small"
+                    variant="text"
+                    color="error"
+                    title="ลบ"
+                    @click="askDelete('indicator', ind)"
+                  />
+                </div>
+                <div class="d-flex flex-wrap ga-1 mt-2">
+                  <v-chip size="small" variant="tonal" color="primary">
+                    น้ำหนัก {{ formatNumber(ind.weight) }}
+                  </v-chip>
+                  <v-chip
+                    size="small"
+                    variant="tonal"
+                    :prepend-icon="EVAL_TYPES[ind.evalType].icon"
+                  >
+                    {{ EVAL_TYPES[ind.evalType].label }}
+                  </v-chip>
+                  <v-chip
+                    size="small"
+                    variant="tonal"
+                    :prepend-icon="EVIDENCE_TYPES[ind.evidenceType].icon"
+                  >
+                    {{ EVIDENCE_TYPES[ind.evidenceType].label }}
+                  </v-chip>
+                </div>
+              </v-sheet>
+            </div>
+
+            <v-table v-else density="comfortable" class="border rounded">
               <thead>
                 <tr>
                   <th style="width: 48px">#</th>
@@ -262,6 +327,7 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue';
 import { useRoute } from 'vue-router';
+import { useDisplay } from 'vuetify';
 import { useForm } from 'vee-validate';
 import api, { applyServerErrors, errorMessage } from '@/services/api';
 import { topicSchema } from '@/schemas';
@@ -272,6 +338,7 @@ import IndicatorFormDialog from '@/components/IndicatorFormDialog.vue';
 import ConfirmDialog from '@/components/ConfirmDialog.vue';
 
 const route = useRoute();
+const { smAndDown } = useDisplay();
 const ui = useUiStore();
 
 const period = ref(null);

@@ -38,6 +38,7 @@
         <!-- ผู้รับการประเมิน: ร้อยละการบันทึก + สถานะกรรมการ -->
         <v-window-item value="evaluatee">
           <v-data-table
+            mobile-breakpoint="sm"
             :headers="evaluateeHeaders"
             :items="data?.items || []"
             :loading="loading"
@@ -123,6 +124,7 @@
         <!-- กรรมการ: ประเมินใครบ้าง สถานะ และคะแนน -->
         <v-window-item value="evaluator">
           <v-data-table
+            mobile-breakpoint="sm"
             :headers="evaluatorHeaders"
             :items="evaluatorData?.items || []"
             :loading="loadingEvaluators"

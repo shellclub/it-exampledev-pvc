@@ -40,6 +40,7 @@
       </v-card-text>
 
       <v-data-table
+        mobile-breakpoint="sm"
         :headers="headers"
         :items="filteredRows"
         :loading="loading"

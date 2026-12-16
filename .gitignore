@@ -11,3 +11,6 @@ dist/
 .DS_Store
 .vscode/*
 !.vscode/extensions.json
+
+# ผลตรวจหน้าเว็บ (tools/ui-check)
+ui-check-output/

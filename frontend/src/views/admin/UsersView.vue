@@ -37,6 +37,7 @@
 
     <!-- ดึงข้อมูลทีละหน้าจาก API (server-side pagination) -->
     <v-data-table-server
+      mobile-breakpoint="sm"
       v-model:items-per-page="itemsPerPage"
       v-model:page="page"
       :headers="headers"

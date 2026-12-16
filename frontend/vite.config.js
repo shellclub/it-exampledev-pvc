@@ -14,6 +14,11 @@ export default defineConfig({
       '@': fileURLToPath(new URL('./src', import.meta.url)),
     },
   },
+  // ไม่ pre-bundle Vuetify: autoImport ทำให้ Vite เจอ component ใหม่ระหว่างใช้งาน แล้ว optimize + reload ซ้ำ ๆ
+  // (หน้าเว็บรีเฟรชเอง และมี Vue warning จากโมดูลซ้อนกัน) — ตั้งค่าตาม template ของ create-vuetify
+  optimizeDeps: {
+    exclude: ['vuetify'],
+  },
   server: {
     port: 5173,
     // dev: ส่ง /api และ /uploads ไปที่ backend
