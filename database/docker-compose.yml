@@ -1,47 +1,47 @@
+# สแตกฐานข้อมูลแยก (ใช้คู่กับ backend/docker-compose.yml และ frontend/docker-compose.yml)
+# รัน: docker compose up -d   → MariaDB :3306, phpMyAdmin http://localhost:8081
 services:
-  postgres:
-    image: postgres:15-alpine
-    container_name: demo-task-postgres
+  mysql:
+    build: .
+    image: ${REGISTRY:-172.16.3.10:5000}/eval-database:${TAG:-latest}
+    container_name: eval-mysql
     environment:
-      POSTGRES_DB: demo_task_db
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: password
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-rootpass}
+      MYSQL_DATABASE: ${DB_NAME:-eval_db}
+      MYSQL_USER: ${DB_USER:-eval_user}
+      MYSQL_PASSWORD: ${DB_PASSWORD:-eval_pass}
+      TZ: Asia/Bangkok
     ports:
-      - "5432:5432"
+      - "3306:3306"
     volumes:
-      - postgres_data:/var/lib/postgresql/data
-      - ./init.sql:/docker-entrypoint-initdb.d/001-init.sql:ro
+      - mysql_data:/var/lib/mysql
     networks:
-      - demo-task-network
+      - eval-network
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
       interval: 10s
       timeout: 5s
-      retries: 5
+      retries: 10
     restart: unless-stopped
 
-  pgadmin:
-    image: dpage/pgadmin4:latest
-    container_name: demo-task-pgadmin
+  phpmyadmin:
+    image: phpmyadmin:5
+    container_name: eval-phpmyadmin
     environment:
-      PGADMIN_DEFAULT_EMAIL: admin@demo-task.com
-      PGADMIN_DEFAULT_PASSWORD: admin123
-      PGADMIN_CONFIG_SERVER_MODE: 'False'
+      PMA_HOST: mysql
+      PMA_PORT: 3306
     ports:
-      - "5050:80"
-    volumes:
-      - pgadmin_data:/var/lib/pgadmin
+      - "8081:80"
     networks:
-      - demo-task-network
+      - eval-network
     depends_on:
-      - postgres
+      - mysql
     restart: unless-stopped
 
 volumes:
-  postgres_data:
-  pgadmin_data:
+  mysql_data:
 
 networks:
-  demo-task-network:
-    name: database_demo-task-network
-    driver: bridge 
+  eval-network:
+    name: eval-network
+    driver: bridge

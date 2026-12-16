@@ -1,40 +1,81 @@
-import { createRouter, createWebHistory } from 'vue-router'
-import HomeView from '@/views/HomeView.vue'
-import TaskListView from '@/views/TaskListView.vue'
-import TaskDetailView from '@/views/TaskDetailView.vue'
+import { createRouter, createWebHistory } from 'vue-router';
+import { useAuthStore } from '@/stores/auth';
 
+/**
+ * meta:
+ *   guest: true          → เฉพาะยังไม่ login (หน้า login)
+ *   roles: ['admin']     → จำกัดบทบาท (ไม่ระบุ = ทุกบทบาทที่ login แล้ว)
+ *   title                → ชื่อแท็บเบราว์เซอร์
+ */
 const routes = [
   {
+    path: '/login',
+    name: 'login',
+    component: () => import('@/views/LoginView.vue'),
+    meta: { guest: true, title: 'เข้าสู่ระบบ' },
+  },
+  {
+    path: '/change-password',
+    name: 'change-password',
+    component: () => import('@/views/ChangePasswordView.vue'),
+    meta: { title: 'เปลี่ยนรหัสผ่าน' },
+  },
+  {
     path: '/',
-    name: 'home',
-    component: HomeView,
-    meta: { title: 'หน้าแรก - Demo Task App' }
+    component: () => import('@/layouts/AppLayout.vue'),
+    children: [
+      {
+        path: '',
+        name: 'dashboard',
+        component: () => import('@/views/DashboardView.vue'),
+        meta: { title: 'ภาพรวม' },
+      },
+      {
+        path: 'profile',
+        name: 'profile',
+        component: () => import('@/views/ProfileView.vue'),
+        meta: { title: 'ข้อมูลส่วนตัว' },
+      },
+      {
+        path: 'admin/users',
+        name: 'admin-users',
+        component: () => import('@/views/admin/UsersView.vue'),
+        meta: { title: 'จัดการผู้ใช้งาน', roles: ['admin'] },
+      },
+    ],
   },
   {
-    path: '/tasks',
-    name: 'tasks',
-    component: TaskListView,
-    meta: { title: 'จัดการงาน - Demo Task App' }
+    path: '/:pathMatch(.*)*',
+    name: 'not-found',
+    component: () => import('@/views/NotFoundView.vue'),
+    meta: { public: true, title: 'ไม่พบหน้า' },
   },
-  {
-    path: '/tasks/:id',
-    name: 'task-detail',
-    component: TaskDetailView,
-    meta: { title: 'รายละเอียดงาน - Demo Task App' }
-  }
-]
+];
 
 const router = createRouter({
   history: createWebHistory(),
-  routes
-})
+  routes,
+});
 
-// Update page title
-router.beforeEach((to, from, next) => {
-  if (to.meta.title) {
-    document.title = to.meta.title
+router.beforeEach(to => {
+  const auth = useAuthStore();
+  document.title = `${to.meta.title || ''} | ระบบประเมินบุคลากร`;
+
+  if (to.meta.public) return true;
+  if (to.meta.guest) return auth.isLoggedIn ? { name: 'dashboard' } : true;
+
+  if (!auth.isLoggedIn) {
+    auth.logout();
+    return { name: 'login', query: { redirect: to.fullPath } };
   }
-  next()
-})
+  // บังคับเปลี่ยนรหัสผ่านเมื่อเข้าใช้งานครั้งแรก
+  if (auth.mustChangePassword && to.name !== 'change-password') {
+    return { name: 'change-password' };
+  }
+  if (to.meta.roles && !to.meta.roles.includes(auth.role)) {
+    return { name: 'dashboard' };
+  }
+  return true;
+});
 
-export default router 
+export default router;

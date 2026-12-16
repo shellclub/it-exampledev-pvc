@@ -1,30 +1,17 @@
+# สแตก frontend แยก — ต้องรัน database และ backend ก่อน (ใช้ network "eval-network")
+# รัน: docker compose up -d --build   → http://localhost:8080
 services:
   frontend:
-    build:
-      context: .
-      dockerfile: Dockerfile
-    container_name: demo-task-frontend
-    env_file:
-      - .env
-    # ให้เว็บเปิดที่ http://localhost:8080
+    build: .
+    image: ${REGISTRY:-172.16.3.10:5000}/eval-frontend:${TAG:-latest}
+    container_name: eval-frontend
     ports:
       - "8080:80"
+    networks:
+      - eval-network
     restart: unless-stopped
 
-    # เชื่อมกับสแตกเดิมผ่าน external network
-    networks:
-      - app-shared-net
-
-    # (แนะนำ) healthcheck หน้าเว็บ
-    healthcheck:
-      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost/"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 40s
-
 networks:
-  app-shared-net:
+  eval-network:
     external: true
-    # ต้องตรงกับ network ของสแตก database/backend ที่รันอยู่แล้ว
-    name: database_demo-task-network
+    name: eval-network

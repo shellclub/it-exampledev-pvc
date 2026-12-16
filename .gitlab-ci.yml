@@ -1,28 +1,55 @@
+# ─────────────────────────────────────────────────────────────────────
+# GitLab CI/CD — ระบบประเมินบุคลากร
+#   test   : lint + unit/API test (backend ต่อ MariaDB จริง) + build frontend
+#   build  : สร้าง Docker image แล้ว push ไป Registry ภายใน
+#   deploy : ssh เข้าเครื่อง Production แล้ว docker compose pull/up
+#
+# ตั้งค่า CI/CD Variables (Settings → CI/CD → Variables):
+#   SSH_PRIVATE_KEY  (File/Masked)  กุญแจ ssh เข้าเครื่อง Production
+#   DEPLOY_HOST      เช่น 172.16.3.10
+#   DEPLOY_USER      เช่น deploy
+#   JWT_SECRET       (Masked)       ข้อความสุ่มยาว ๆ
+#   DB_PASSWORD      (Masked)
+#   DB_ROOT_PASSWORD (Masked)
+# ─────────────────────────────────────────────────────────────────────
 stages:
   - test
   - build
   - deploy
-  - security
 
 variables:
-  DOCKER_DRIVER: overlay2
-  DOCKER_TLS_CERTDIR: "/certs"
+  REGISTRY: "172.16.3.10:5000"
+  TAG: "$CI_COMMIT_SHORT_SHA"
+  NODE_IMAGE: "node:24-alpine"
 
-# ──────────────
-# 🔍 TEST STAGE
-# ──────────────
-
+# ───────────── TEST ─────────────
 test_backend:
   stage: test
-  image: node:18-slim
+  image: $NODE_IMAGE
+  services:
+    - name: mariadb:11.4
+      alias: mysql
+  variables:
+    MARIADB_ROOT_PASSWORD: rootpass
+    MARIADB_DATABASE: eval_db
+    MARIADB_USER: eval_user
+    MARIADB_PASSWORD: eval_pass
+    DB_HOST: mysql
+    DB_NAME: eval_db
+    DB_USER: eval_user
+    DB_PASSWORD: eval_pass
+    JWT_SECRET: ci-test-secret
+  cache:
+    key: backend-$CI_COMMIT_REF_SLUG
+    paths: [backend/node_modules/]
   script:
     - cd backend
     - npm ci
     - npm run lint
-    - npm test
-  cache:
-    paths: [backend/node_modules/]
+    - npm run db:reset        # สร้างตาราง + ข้อมูลตัวอย่างจาก database/init.sql
+    - npm run test:ci
   artifacts:
+    when: always
     reports:
       junit: backend/test-results.xml
     expire_in: 1 week
@@ -30,157 +57,92 @@ test_backend:
 
 test_frontend:
   stage: test
-  image: node:18-slim
+  image: $NODE_IMAGE
+  cache:
+    key: frontend-$CI_COMMIT_REF_SLUG
+    paths: [frontend/node_modules/]
   script:
     - cd frontend
     - npm ci
     - npm run lint
     - npm run build
-  cache:
-    paths: [frontend/node_modules/]
-  artifacts:
-    paths:
-      - frontend/dist/
-    expire_in: 1 week
   tags: [docker]
 
-# ───────────────
-# 🔨 BUILD STAGE
-# ───────────────
+# ───────────── BUILD ─────────────
+.docker_build:
+  stage: build
+  image: docker:27
+  services:
+    # Registry ภายในเป็น http → ต้องบอก dind ว่าเป็น insecure registry (แก้ IP ให้ตรงกับ REGISTRY)
+    - name: docker:27-dind
+      command: ["--insecure-registry=172.16.3.10:5000"]
+  variables:
+    DOCKER_HOST: tcp://docker:2376
+    DOCKER_TLS_CERTDIR: "/certs"
+  script:
+    - docker build -t $REGISTRY/eval-$SERVICE:$TAG -t $REGISTRY/eval-$SERVICE:latest ./$DIR
+    - docker push $REGISTRY/eval-$SERVICE:$TAG
+    - docker push $REGISTRY/eval-$SERVICE:latest
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main" || $CI_COMMIT_BRANCH == "develop"
+  tags: [docker]
+
+build_database:
+  extends: .docker_build
+  variables: { SERVICE: database, DIR: database }
 
 build_backend:
-  stage: build
-  image: docker:20.10.16
-  services:
-    - docker:20.10.16-dind
-  variables:
-    DOCKER_HOST: tcp://docker:2376
-    DOCKER_TLS_CERTDIR: "/certs"
-  script:
-    - cd backend
-    - docker build -t demo-task-backend:$CI_COMMIT_SHA .
-    - docker tag demo-task-backend:$CI_COMMIT_SHA demo-task-backend:latest
-    - echo $CI_REGISTRY_PASSWORD | docker login -u $CI_REGISTRY_USER --password-stdin $CI_REGISTRY
-    - docker tag demo-task-backend:$CI_COMMIT_SHA $CI_REGISTRY_IMAGE/backend:$CI_COMMIT_SHA
-    - docker tag demo-task-backend:$CI_COMMIT_SHA $CI_REGISTRY_IMAGE/backend:latest
-    - docker push $CI_REGISTRY_IMAGE/backend:$CI_COMMIT_SHA
-    - docker push $CI_REGISTRY_IMAGE/backend:latest
-  only:
-    - main
-    - develop
-  tags: [docker]
+  extends: .docker_build
+  variables: { SERVICE: backend, DIR: backend }
 
 build_frontend:
-  stage: build
-  image: docker:20.10.16
-  services:
-    - docker:20.10.16-dind
-  variables:
-    DOCKER_HOST: tcp://docker:2376
-    DOCKER_TLS_CERTDIR: "/certs"
-  script:
-    - cd frontend
-    - docker build -t demo-task-frontend:$CI_COMMIT_SHA .
-    - docker tag demo-task-frontend:$CI_COMMIT_SHA demo-task-frontend:latest
-    - echo $CI_REGISTRY_PASSWORD | docker login -u $CI_REGISTRY_USER --password-stdin $CI_REGISTRY
-    - docker tag demo-task-frontend:$CI_COMMIT_SHA $CI_REGISTRY_IMAGE/frontend:$CI_COMMIT_SHA
-    - docker tag demo-task-frontend:$CI_COMMIT_SHA $CI_REGISTRY_IMAGE/frontend:latest
-    - docker push $CI_REGISTRY_IMAGE/frontend:$CI_COMMIT_SHA
-    - docker push $CI_REGISTRY_IMAGE/frontend:latest
-  only:
-    - main
-    - develop
-  tags: [docker]
+  extends: .docker_build
+  variables: { SERVICE: frontend, DIR: frontend }
 
-# ───────────────────────
-# 🚀 DEPLOY STAGE (Staging)
-# ───────────────────────
+# ───────────── DEPLOY ─────────────
+.deploy:
+  stage: deploy
+  image: alpine:3.20
+  before_script:
+    - apk add --no-cache openssh-client
+    - mkdir -p ~/.ssh && chmod 700 ~/.ssh
+    - cp "$SSH_PRIVATE_KEY" ~/.ssh/id_rsa 2>/dev/null || echo "$SSH_PRIVATE_KEY" | tr -d '\r' > ~/.ssh/id_rsa
+    - chmod 600 ~/.ssh/id_rsa
+    - ssh-keyscan "$DEPLOY_HOST" >> ~/.ssh/known_hosts
+  script:
+    - ssh "$DEPLOY_USER@$DEPLOY_HOST" "mkdir -p ~/eval-system"
+    - scp docker-compose.yml "$DEPLOY_USER@$DEPLOY_HOST:~/eval-system/docker-compose.yml"
+    # heredoc แบบไม่มี quote (EOF) → ตัวแปรของ CI ถูกแทนค่าก่อนส่งไปเครื่องปลายทาง
+    - |
+      ssh "$DEPLOY_USER@$DEPLOY_HOST" sh -s <<EOF
+      set -e
+      cd ~/eval-system
+      cat > .env <<ENV
+      REGISTRY=$REGISTRY
+      TAG=$TAG
+      DB_PASSWORD=$DB_PASSWORD
+      DB_ROOT_PASSWORD=$DB_ROOT_PASSWORD
+      JWT_SECRET=$JWT_SECRET
+      ENV
+      docker compose pull
+      docker compose up -d --no-build --remove-orphans
+      docker image prune -f
+      EOF
+  tags: [docker]
 
 deploy_staging:
-  stage: deploy
-  image: alpine:latest
-  before_script:
-    - apk add --no-cache openssh-client
-    - mkdir -p ~/.ssh
-    - echo "$SSH_PRIVATE_KEY" | tr -d '\r' > ~/.ssh/id_rsa
-    - chmod 600 ~/.ssh/id_rsa
-    - ssh-keyscan 172.16.3.105 >> ~/.ssh/known_hosts
-  script:
-    - |
-      ssh root@172.16.3.105 << 'EOF'
-      docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $CI_REGISTRY
-      docker pull $CI_REGISTRY_IMAGE/backend:$CI_COMMIT_SHA
-      docker pull $CI_REGISTRY_IMAGE/frontend:$CI_COMMIT_SHA
-
-      docker rm -f demo-task-backend || true
-      docker rm -f demo-task-frontend || true
-
-      docker run -d --name demo-task-backend -p 3000:3000 $CI_REGISTRY_IMAGE/backend:$CI_COMMIT_SHA
-      docker run -d --name demo-task-frontend -p 8080:80 $CI_REGISTRY_IMAGE/frontend:$CI_COMMIT_SHA
-      EOF
+  extends: .deploy
   environment:
     name: staging
-    url: http://172.16.3.105:8080
-  only:
-    - develop
-  tags: [docker]
-
-# ───────────────────────────────
-# 🚀 DEPLOY STAGE (Production)
-# ───────────────────────────────
+    url: http://$DEPLOY_HOST:8080
+  rules:
+    - if: $CI_COMMIT_BRANCH == "develop"
 
 deploy_production:
-  stage: deploy
-  image: alpine:latest
-  before_script:
-    - apk add --no-cache openssh-client
-    - mkdir -p ~/.ssh
-    - echo "$SSH_PRIVATE_KEY" | tr -d '\r' > ~/.ssh/id_rsa
-    - chmod 600 ~/.ssh/id_rsa
-    - ssh-keyscan 172.16.3.105 >> ~/.ssh/known_hosts
-  script:
-    - |
-      ssh root@172.16.3.105 << 'EOF'
-      docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $CI_REGISTRY
-      docker pull $CI_REGISTRY_IMAGE/backend:$CI_COMMIT_SHA
-      docker pull $CI_REGISTRY_IMAGE/frontend:$CI_COMMIT_SHA
-
-      docker rm -f demo-task-backend || true
-      docker rm -f demo-task-frontend || true
-
-      docker run -d --name demo-task-backend -p 3000:3000 $CI_REGISTRY_IMAGE/backend:$CI_COMMIT_SHA
-      docker run -d --name demo-task-frontend -p 8080:80 $CI_REGISTRY_IMAGE/frontend:$CI_COMMIT_SHA
-      EOF
+  extends: .deploy
   environment:
     name: production
-    url: http://demo-task.com
-  when: manual
-  only:
-    - main
-  tags: [docker]
-
-# ─────────────────────────────
-# 🔐 Security Scan (Trivy)
-# ─────────────────────────────
-
-security_scan_backend:
-  stage: security
-  image: aquasec/trivy:latest
-  script:
-    - trivy image --exit-code 1 --severity HIGH,CRITICAL $CI_REGISTRY_IMAGE/backend:latest || true
-  allow_failure: true
-  only:
-    - main
-    - develop
-  tags: [docker]
-
-security_scan_frontend:
-  stage: security
-  image: aquasec/trivy:latest
-  script:
-    - trivy image --exit-code 1 --severity HIGH,CRITICAL $CI_REGISTRY_IMAGE/frontend:latest || true
-  allow_failure: true
-  only:
-    - main
-    - develop
-  tags: [docker]
+    url: http://$DEPLOY_HOST:8080
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"
+      when: manual

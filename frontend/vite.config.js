@@ -1,36 +1,28 @@
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
-import AutoImport from 'unplugin-auto-import/vite'
-import Components from 'unplugin-vue-components/vite'
-import { resolve } from 'path'
+import vuetify from 'vite-plugin-vuetify'
+import { fileURLToPath, URL } from 'node:url'
 
 export default defineConfig({
   plugins: [
     vue(),
-    AutoImport({
-      imports: ['vue', 'vue-router', 'pinia'],
-      dts: true,
-    }),
-    Components({
-      dts: true,
-    }),
+    // import component ของ Vuetify อัตโนมัติ (ไม่ต้อง import VBtn, VCard ... เอง)
+    vuetify({ autoImport: true }),
   ],
   resolve: {
     alias: {
-      '@': resolve(__dirname, 'src'),
+      '@': fileURLToPath(new URL('./src', import.meta.url)),
     },
   },
   server: {
     port: 5173,
+    // dev: ส่ง /api และ /uploads ไปที่ backend
     proxy: {
-      '/api': {
-        target: 'http://localhost:3000',
-        changeOrigin: true,
-      },
+      '/api': 'http://localhost:3000',
+      '/uploads': 'http://localhost:3000',
     },
   },
   build: {
     outDir: 'dist',
-    sourcemap: true,
   },
-}) 
+})

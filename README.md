@@ -1,306 +1,148 @@
-วิธีการทดสอบ
-1 . กำหนด รูปแบบการเชื่อมต่อ
+# ระบบประเมินบุคลากร (Personnel Evaluation System)
 
-  GitLab   IP  172.16.3.10:80
+โปรเจคสำหรับฝึกซ้อมการแข่งขันทักษะวิชาชีพ **รายการที่ 57: ทักษะการพัฒนาระบบประเมินบุคลากรด้วยระบบเทคโนโลยีสารสนเทศสมัยใหม่** (ปวช. ปีการศึกษา 2569–2572)
 
-  PortainerIP  172.16.3.10:9443
+เครื่องมือทุกตัวเลือกให้ตรงกับรายการที่คณะกรรมการเตรียมให้ในวันแข่ง (ข้อ 3.4.2)
 
-  Registry IP  172.16.3.10:5000
+| ส่วน | เทคโนโลยี |
+|---|---|
+| Backend | Node.js 24, Express, mysql2, jsonwebtoken, express-validator, multer, dotenv, cors |
+| Frontend | Vue 3, Vite, Vuetify 3, Pinia, Vue Router, Axios, vee-validate + yup, jwt-decode, @mdi/font |
+| Database | MariaDB 11.4 (เข้ากันได้กับ MySQL) + phpMyAdmin |
+| DevOps | Docker / Docker Compose, GitLab CI/CD, Docker Registry |
+| Test | `node:test` ที่มากับ Node.js (ไม่ต้องติดตั้งเพิ่ม) |
 
-  Production IP 172.16.3.10
+> ระบบจัดการรหัสผ่านใช้ `crypto.scrypt` ที่มากับ Node.js จึงไม่ต้องพึ่ง package เพิ่ม ช่วยลดความเสี่ยงในสนามแข่งที่อาจไม่มีอินเทอร์เน็ต
 
+---
 
-2.ทำ insecure-registries  ให้ Docker Engine
+## เริ่มต้นใช้งาน
 
-2.1 Docker Desktop บน Windows
-{
-  "builder": {
-    "gc": {
-      "defaultKeepStorage": "20GB",
-      "enabled": true
-    }
-  },
-  "experimental": false,
-  "insecure-registries": [
-    "192.168.0.112:5000"
-  ]
-}
-
-2.2 Linux 
-$ sudo nano /etc/docker/daemon.json
-แล้วคัดลอกด้านล่างนี้ไปใส่
-{
-  "insecure-registries": [
-    "172.16.3.10:5000"
-  ]
-}
-
-3. ทำการ Build และ run ตาม Step โดยอยู่ใน Directory ที่เห็น ./database ./backend ./frontend
-3.1  ทำ Database ก่อน
-docker build -t 172.16.3.10:5000/node-project-database:latest ./database
-docker push 172.16.3.10:5000/node-project-database:latest
-docker run -d --name demo-task-postgres --restart unless-stopped -e POSTGRES_DB=demo_task_db -e POSTGRES_USER=postgres -e POSTGRES_PASSWORD=password -p 5432:5432 172.16.3.10:5000/node-project-database:latest
-
-3.2 ทำ Backend
-docker build -t 172.16.3.10:5000/node-project-backend:latest ./backend
-docker push 172.16.3.10:5000/node-project-backend:latest
-docker run -d --name demo-task-backend --restart unless-stopped -e DATABASE_URL=postgresql://postgres:password@host.docker.internal:5432/demo_task_db?schema=public -p 3000:3000 172.16.3.10:5000/node-project-backend:latest
-
-3.3 ทำ Frontend
-docker build -t 172.16.3.10:5000/node-project-frontend:latest ./frontend
-docker push 172.16.3.10:5000/node-project-frontend:latest
-docker run -d --name demo-task-frontend --restart unless-stopped -p 8080:80 172.16.3.10:5000/node-project-frontend:latest
-
-3.4 ทดสอบโดยเปิด Browser แล้วเรียกผ่าน Port 8080
-
-
-4. หยุดการทำงานของ Container ด้วย
-🔻 4.1. หยุด container
-docker stop demo-task-frontend
-docker stop demo-task-backend
-docker stop demo-task-postgres
-หรือ หยุด container ทั้งหมด
-docker stop $(docker ps -aq)
-
-🗑️ 4.2. ลบ container
-docker rm demo-task-frontend
-docker rm demo-task-backend
-docker rm demo-task-postgres
-หรือ ลบ container ทั้งหมด
-docker rm $(docker ps -aq)
-
-📦 4.3. ลบ image ทั้งหมด หากไม่ใช้แล้ว
-docker rmi -f $(docker images -q)
-
-
-5. ใช้ Docker Compose ในการ Start Container
-docker-compose up -d
-
-======================================================================================
-✅ ขั้นตอนการตั้งค่า SSH Key สำหรับ GitLab CI/CD
-เปิด Git Bash บน Windows ถ้าไม่มีให้ติดตั้ง Git for Windows ก่อน
-
-🔧 1. สร้าง SSH Key Pair บนเครื่อง Local ของคุณ
-ssh-keygen -t rsa -b 4096 -C "gitlab-ci-deploy" -f ~/.ssh/gitlab_ci_rsa
-กด Enter ตลอด ไม่ต้องใส่ passphrase
-ไฟล์จะถูกสร้างที่ C:\Users\<ชื่อคุณ>\.ssh\gitlab_ci_rsa (สำหรับ Git Bash)
-🗂️ ไฟล์ที่คุณจะได้:
-gitlab_ci_rsa → ไฟล์ Private Key (ไว้ใส่ใน GitLab CI/CD Variables)
-gitlab_ci_rsa.pub → ไฟล์ Public Key (นำไปใส่ใน ~/.ssh/authorized_keys ของเซิร์ฟเวอร์)
-
-🖥️ 2. นำ Public Key ไปใส่ในเครื่องเซิร์ฟเวอร์ปลายทาง (เช่น VPS, Docker Host)
-ล็อกอินเข้าเซิร์ฟเวอร์ปลายทาง แล้ว:
-mkdir -p ~/.ssh
-nano ~/.ssh/authorized_keys
-แล้ววางเนื้อหา gitlab_ci_rsa.pub ลงไป
-✅ อย่าลืมตั้ง permission:
-chmod 700 ~/.ssh
-chmod 600 ~/.ssh/authorized_keys
-
-
-🔐 3. ตั้งค่า Private Key ใน GitLab CI/CD
-เข้า GitLab ไปที่ [Your Project] → Settings → CI/CD → Variables
-กด Add variable
-Key: SSH_PRIVATE_KEY
-Value: วางเนื้อหา gitlab_ci_rsa (Private Key ทั้งหมด)
-Enable:
-✅ Protected (ถ้าคุณใช้เฉพาะกับ main, develop)
-✅ Masked
-
-✅ ขั้นตอน เปิดใช้งาน SSH key-based authentication บน Ubuntu Server
-1.SSH เข้าเซิร์ฟเวอร์:
-ssh username@your-server-ip
-
-2.แก้ไฟล์ SSH config:
-sudo nano /etc/ssh/sshd_config
-
-3.ตรวจสอบหรือแก้ไขบรรทัดต่อไปนี้ให้เป็น:
-PubkeyAuthentication yes
-AuthorizedKeysFile .ssh/authorized_keys
-PasswordAuthentication no   # (ถ้าต้องการปิดการ login ด้วยรหัสผ่าน)
-
-4.บันทึกแล้วรีสตาร์ต SSH service:
-sudo systemctl restart ssh
-
-✅ ขั้นตอน  ทดสอบ SSH login ด้วย key
-จากเครื่อง GitLab Runner หรือ Windows:
-ssh -i ~/.ssh/gitlab_ci_rsa username@your-server-ip
-หากเข้าสำเร็จโดยไม่ต้องใช้รหัสผ่าน แสดงว่าใช้งานได้แล้ว ✅
-
-🛡️ เพิ่มเติม (ความปลอดภัย):
-หลังจากทดสอบว่าการ login ด้วย key สำเร็จ ค่อย ปิด PasswordAuthentication เพื่อกัน brute-force
-ควรใช้ user ที่ไม่ใช่ root เพื่อ deploy
-
-หากคุณต้องการให้ GitLab CI ใช้ key นี้ auto-deploy ไปยัง server ก็สามารถเพิ่ม key นี้ใน GitLab CI/CD Variables ได้เช่นกัน 
-(ใน Project > Settings > CI/CD > Variables) เช่น:
-SSH_PRIVATE_KEY: เก็บเนื้อหาของ gitlab_ci_rsa
-
-======================================================================================
-# Demo Task App
-
-แอปพลิเคชัน demo-task ที่สร้างด้วย Clean Architecture
-
-## 🚀 ภาพรวม
-
-Demo Task App เป็นแอปพลิเคชันจัดการงานที่สร้างด้วย Clean Architecture โดยใช้:
-- **Backend**: Node.js + Express API
-- **Frontend**: Vue 3 + Vite
-- **Database**: In-memory storage (สำหรับ demo)
-- **Containerization**: Docker
-- **CI/CD**: GitLab CI/CD
-
-## 📁 โครงสร้างโปรเจค
-
-```
-projects/
-├── backend/                 # Backend API
-│   ├── src/
-│   │   ├── controllers/    # Business logic controllers
-│   │   ├── services/       # Business logic services
-│   │   ├── repositories/   # Data access layer
-│   │   ├── routes/         # API routes
-│   │   ├── middleware/     # Express middleware
-│   │   └── index.js        # Entry point
-│   ├── Dockerfile          # Backend container
-│   ├── .gitlab-ci.yml      # CI/CD pipeline
-│   └── package.json
-├── frontend/               # Frontend application
-│   ├── src/
-│   │   ├── components/     # Vue components
-│   │   ├── views/          # Page components
-│   │   ├── stores/         # Pinia stores
-│   │   ├── router/         # Vue Router
-│   │   └── main.js         # Entry point
-│   ├── Dockerfile          # Frontend container
-│   ├── .gitlab-ci.yml      # CI/CD pipeline
-│   └── package.json
-└── database/
-```
-
-## 🛠️ การติดตั้งและรัน
-
-### ข้อกำหนดเบื้องต้น
-
-- Node.js 18+
-- Docker และ Docker Compose
-- Git
-
-### การติดตั้งแบบ Local Development
-
-#### Backend
+### วิธีที่ 1: Docker (รันทั้งระบบ)
 
 ```bash
+cp .env.example .env
+# ใส่ค่า JWT_SECRET ใน .env (สร้างด้วยคำสั่งด้านล่าง)
+node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+
+docker compose up -d --build
+```
+
+| บริการ | URL |
+|---|---|
+| เว็บแอป | http://localhost:8080 |
+| API | http://localhost:3000/api/health |
+| phpMyAdmin | http://localhost:8081 (user `eval_user` / `eval_pass`) |
+
+### วิธีที่ 2: โหมดพัฒนา (แก้โค้ดแล้วเห็นผลทันที)
+
+```bash
+# 1) ฐานข้อมูล
+cd database && docker compose up -d && cd ..
+
+# 2) Backend  → http://localhost:3000/api
 cd backend
+cp .env.example .env          # ใส่ JWT_SECRET
 npm install
-cp env.example .env
 npm run dev
-```
 
-#### Frontend
-
-```bash
+# 3) Frontend → http://localhost:5173  (proxy /api ไป backend ให้อัตโนมัติ)
 cd frontend
 npm install
 npm run dev
 ```
 
-### การรันด้วย Docker
+### บัญชีทดสอบ
 
-```bash
-# Build และ run ทั้งหมด
-docker-compose up --build
+| บทบาท | อีเมล | รหัสผ่าน |
+|---|---|---|
+| ฝ่ายบุคลากร | `admin@hr.local` | `Admin@1234` |
+| ผู้รับการประเมิน | `teacher1@hr.local`, `teacher2@hr.local` | `Pass@1234` |
+| กรรมการผู้ประเมิน | `committee1@hr.local`, `committee2@hr.local` | `Pass@1234` |
 
-# หรือแยกกัน
-docker-compose up backend
-docker-compose up frontend
-```
+บัญชีที่ไม่ใช่ admin จะถูก **บังคับเปลี่ยนรหัสผ่าน** เมื่อเข้าใช้ครั้งแรก
+ถ้าต้องการคืนข้อมูลเริ่มต้น ให้รัน `cd backend && npm run db:reset` (ข้อมูลเดิมจะหายทั้งหมด)
 
-## 🔗 URLs
+---
 
-- **Frontend**: http://localhost:5173 (development) / http://localhost (Docker)
-- **Backend API**: http://localhost:3000/api
-- **Health Check**: http://localhost:3000/health
-
-## 🔄 CI/CD
-
-โปรเจคนี้ใช้ GitLab CI/CD + Portainer สำหรับ auto deployment:
-- **Staging**: Deploy อัตโนมัติเมื่อ push ไปยัง `develop` branch
-- **Production**: Deploy แบบ manual เมื่อ push ไปยัง `main` branch
-- **Registry**: GitLab Container Registry
-- **Webhook**: Portainer webhook สำหรับ auto update
-
-## 🐳 Docker
-
-### การ Build Images
-```bash
-# Backend
-docker build -t demo-task-backend ./backend
-
-# Frontend
-docker build -t demo-task-frontend ./frontend
-```
-
-### การรัน Containers แยกตาม Service
-
-```bash
-# Database
-docker-compose -f docker-compose.database.yml up -d
-
-# Backend
-docker-compose -f docker-compose.backend.yml up -d
-
-# Frontend
-docker-compose -f docker-compose.frontend.yml up -d
+## โครงสร้างโปรเจค
 
 ```
+├── database/
+│   ├── init.sql              # schema 8 ตาราง + ข้อมูลตัวอย่าง
+│   ├── Dockerfile            # MariaDB + init.sql
+│   └── docker-compose.yml    # DB + phpMyAdmin (โหมดพัฒนา)
+├── backend/
+│   ├── src/
+│   │   ├── app.js            # ประกอบ express app (ใช้ทั้ง server และ test)
+│   │   ├── server.js         # จุดเริ่มโปรแกรม (รอ DB พร้อมแล้วค่อย listen)
+│   │   ├── config/db.js      # mysql2 connection pool
+│   │   ├── routes/           # กำหนด URL + middleware ของแต่ละ endpoint
+│   │   ├── validators/       # กฎ express-validator
+│   │   ├── controllers/      # อ่าน req แล้วส่ง res
+│   │   ├── services/         # business logic + ตรวจสิทธิ์ระดับข้อมูล
+│   │   ├── repositories/     # คำสั่ง SQL
+│   │   ├── middleware/       # auth (JWT/role), validate, errorHandler
+│   │   └── utils/            # response, AppError, password, score
+│   └── tests/
+│       ├── unit/             # ทดสอบฟังก์ชันเฉพาะจุด (รหัสผ่าน, คำนวณคะแนน)
+│       └── api/              # ทดสอบ API จริงกับฐานข้อมูล
+├── frontend/
+│   └── src/
+│       ├── plugins/vuetify.js
+│       ├── router/           # route + guard (login, บทบาท, บังคับเปลี่ยนรหัส)
+│       ├── stores/           # Pinia: auth, ui (snackbar)
+│       ├── services/api.js   # axios + แนบ JWT + จัดการ 401/403
+│       ├── schemas/          # yup schema สำหรับ validate ฟอร์ม
+│       ├── layouts/          # เมนูข้าง + แถบบน (responsive)
+│       ├── components/
+│       └── views/
+├── docs/
+│   ├── API.md                # เอกสาร RESTful API (เกณฑ์ส่วนที่ 4 และข้อ 6.9–6.10)
+│   └── DEPLOY.md             # Registry, GitLab CI/CD, SSH
+├── docker-compose.yml        # รันทั้งระบบ
+└── .gitlab-ci.yml
+```
 
-### Registry และ Webhook
+**ลำดับการทำงานของ 1 request ใน backend:**
+`routes` → `authenticate` → `authorize(role)` → `validate(rules)` → `controller` → `service` → `repository` → MariaDB
+ถ้ามี error ที่จุดไหน จะถูกส่งไปที่ `errorHandler` และตอบกลับเป็น `{ status: 'error', message, errors? }` เสมอ
 
-- **Registry**: GitLab Container Registry
-- **Webhook**: Portainer webhook สำหรับ auto deployment
-- **Monitoring**: Portainer dashboard
+---
 
-## 🧪 การทดสอบ
-
-### Backend Tests
+## การทดสอบ
 
 ```bash
 cd backend
-npm test
-npm run test:watch
-```
-
-### Frontend Tests
-
-```bash
-cd frontend
-npm run build
+npm test          # unit + API test (ต้องรันฐานข้อมูลไว้ก่อน)
+npm run test:unit # เฉพาะ unit test ไม่ต้องใช้ฐานข้อมูล
 npm run lint
+
+cd ../frontend
+npm run lint
+npm run build
 ```
 
-## 📝 การพัฒนา
+เคสที่ทดสอบแล้ว: login ถูก/ผิด/ไม่กรอก (7.1), เพิ่มผู้ใช้ (7.2), แก้ไขแล้วอ่านกลับ (7.3), validate ช่องว่าง/อีเมล/ความยาว (7.4), คำนวณคะแนนถ่วงน้ำหนัก (7.5), GET/POST/PUT/DELETE (7.6), สิทธิ์ 401/403/404/409
 
-### การเพิ่มฟีเจอร์ใหม่
+---
 
-1. **Backend**: สร้าง Controller, Service, Repository
-2. **Frontend**: สร้าง Component/View และ Store
-3. **Tests**: เขียน unit tests
-4. **Documentation**: อัปเดตเอกสาร
+## ความคืบหน้าตามเกณฑ์การให้คะแนน
 
-### Code Style
+- [x] **เฟส 0** ปรับโครงสร้าง: MariaDB, Node 24, Docker Compose, GitLab CI ที่ deploy ได้จริง (7.8, 7.9)
+- [x] **เฟส 1** Auth + โครง API: JWT, RBAC, validation, response มาตรฐาน, จัดการผู้ใช้, reset password, บังคับเปลี่ยนรหัสครั้งแรก (6.1–6.12, 5.1.5–5.1.7, 5.2.1–5.2.2)
+- [ ] **เฟส 2** ฝ่ายบุคลากร: รอบประเมิน, หัวข้อ, ตัวชี้วัด (มี/ไม่มี, สเกล 1–4), มอบหมายกรรมการ + บทบาท, ติดตามสถานะ, ร้อยละ, รายงานรายบุคคล (5.1)
+- [ ] **เฟส 3** ผู้รับการประเมิน: ประเมินตนเอง, หลักฐานหลายรายการ, upload PDF/รูป/URL, ความคืบหน้า, Export PDF, ดูความเห็นกรรมการ (5.2)
+- [ ] **เฟส 4** กรรมการ: ให้คะแนน, บันทึกร่าง, ความเห็นสรุป, ลายเซ็น, ยืนยันส่งผล (5.3)
+- [ ] **เฟส 5** โจทย์พิเศษ: Dashboard, Backup/Restore, รายงาน (ส่วนที่ 8)
+- [ ] **เฟส 6** ทดสอบเพิ่มเติม และตรวจ Responsive (7.7, 7.10)
+- [ ] **เฟส 7** เอกสารออกแบบ draw.io: Flow 5 แผ่น, ER + Class Diagram, Wireframe 5 หน้า (ส่วนที่ 1–3)
+- [ ] **เฟส 8** ซ้อมสร้างใหม่ภายใน 6 ชั่วโมง และซ้อมนำเสนอ 20 นาที (ส่วนที่ 9)
 
-- Backend: ESLint configuration
-- Frontend: Prettier + ESLint
-- Commit messages: Conventional Commits
+---
 
-## 🤝 การมีส่วนร่วม
+## หมายเหตุสำหรับนักศึกษา
 
-1. Fork โปรเจค
-2. สร้าง feature branch
-3. Commit การเปลี่ยนแปลง
-4. Push ไปยัง branch
-5. สร้าง Pull Request
-
-## 📄 License
-
-MIT License - ดูรายละเอียดใน [LICENSE](LICENSE) file 
+- วันแข่ง **นำโค้ดเข้าห้องไม่ได้** (ข้อ 3.3.6) เป้าหมายจึงเป็นการ *เข้าใจและเขียนเองได้* ไม่ใช่การจำไฟล์นี้ไปคัดลอก
+- ลองซ้อมโดยลบโฟลเดอร์ `backend/src` แล้วเขียนใหม่ จับเวลาดูว่าใช้กี่นาที
+- ทุกไฟล์มีคอมเมนต์ภาษาไทยอธิบายว่า *ทำไม* ถึงเขียนแบบนั้น ใช้เตรียมตอบคำถามกรรมการ (ข้อ 9.1)

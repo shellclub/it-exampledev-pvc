@@ -1,43 +1,85 @@
-version: '3.8'
-
+# รันทั้งระบบในคำสั่งเดียว:
+#   cp .env.example .env   (แล้วแก้ค่า JWT_SECRET)
+#   docker compose up -d --build
+# เว็บ:        http://localhost:8080
+# API:        http://localhost:3000/api/health
+# phpMyAdmin: http://localhost:8081
+#
+# บนเครื่อง Production (ดึง image จาก Registry): docker compose pull && docker compose up -d --no-build
 services:
-  database:
-    image: 192.168.0.112:5000/node-project-database:latest
-    container_name: demo-task-postgres
-    restart: unless-stopped
+  mysql:
+    build: ./database
+    image: ${REGISTRY:-172.16.3.10:5000}/eval-database:${TAG:-latest}
+    container_name: eval-mysql
     environment:
-      POSTGRES_DB: demo_task_db
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: password
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-rootpass}
+      MYSQL_DATABASE: ${DB_NAME:-eval_db}
+      MYSQL_USER: ${DB_USER:-eval_user}
+      MYSQL_PASSWORD: ${DB_PASSWORD:-eval_pass}
+      TZ: Asia/Bangkok
     ports:
-      - "5432:5432"
-    networks:
-      - demo-task-network
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks: [eval-network]
+    restart: unless-stopped
+
+  phpmyadmin:
+    image: phpmyadmin:5
+    container_name: eval-phpmyadmin
+    environment:
+      PMA_HOST: mysql
+    ports:
+      - "8081:80"
+    depends_on: [mysql]
+    networks: [eval-network]
+    restart: unless-stopped
 
   backend:
-    image: 192.168.0.112:5000/node-project-backend:latest
-    container_name: demo-task-backend
-    restart: unless-stopped
-    depends_on:
-      - database
+    build: ./backend
+    image: ${REGISTRY:-172.16.3.10:5000}/eval-backend:${TAG:-latest}
+    container_name: eval-backend
     environment:
-      DATABASE_URL: postgresql://postgres:password@database:5432/demo_task_db?schema=public
+      NODE_ENV: production
+      PORT: 3000
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_NAME: ${DB_NAME:-eval_db}
+      DB_USER: ${DB_USER:-eval_user}
+      DB_PASSWORD: ${DB_PASSWORD:-eval_pass}
+      JWT_SECRET: ${JWT_SECRET:?ต้องตั้งค่า JWT_SECRET ในไฟล์ .env}
+      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-8h}
+      CORS_ORIGIN: ${CORS_ORIGIN:-}
     ports:
       - "3000:3000"
-    networks:
-      - demo-task-network
+    volumes:
+      - uploads_data:/app/uploads
+    depends_on:
+      mysql:
+        condition: service_healthy
+    networks: [eval-network]
+    restart: unless-stopped
 
   frontend:
-    image: 192.168.0.112:5000/node-project-frontend:latest
-    container_name: demo-task-frontend
-    restart: unless-stopped
-    depends_on:
-      - backend
+    build: ./frontend
+    image: ${REGISTRY:-172.16.3.10:5000}/eval-frontend:${TAG:-latest}
+    container_name: eval-frontend
     ports:
       - "8080:80"
-    networks:
-      - demo-task-network
+    depends_on: [backend]
+    networks: [eval-network]
+    restart: unless-stopped
+
+volumes:
+  mysql_data:
+  uploads_data:
 
 networks:
-  demo-task-network:
+  eval-network:
+    name: eval-network
     driver: bridge

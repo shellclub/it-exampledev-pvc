@@ -1,33 +1,35 @@
-const errorHandler = (err, req, res, next) => {
-  console.error('Error:', err);
+const { error } = require('../utils/response');
 
-  // Default error
-  let statusCode = 500;
-  let message = 'Internal Server Error';
+/** route ที่ไม่มีอยู่ → 404 */
+function notFoundHandler(req, res) {
+  return error(res, 404, `ไม่พบ API: ${req.method} ${req.originalUrl}`);
+}
 
-  // Handle specific error types
-  if (err.name === 'ValidationError') {
-    statusCode = 400;
-    message = err.message;
-  } else if (err.name === 'UnauthorizedError') {
-    statusCode = 401;
-    message = 'Unauthorized';
-  } else if (err.name === 'NotFoundError') {
-    statusCode = 404;
-    message = err.message;
-  } else if (err.statusCode) {
-    statusCode = err.statusCode;
-    message = err.message;
+/** จัดการ error ทุกชนิดในที่เดียว (Exception Handling) */
+// eslint-disable-next-line no-unused-vars
+function errorHandler(err, req, res, next) {
+  // error ที่เราตั้งใจโยนเอง (AppError)
+  if (err.statusCode) {
+    return error(res, err.statusCode, err.message, err.errors);
+  }
+  // JSON ใน body ผิดรูปแบบ
+  if (err.type === 'entity.parse.failed') {
+    return error(res, 400, 'รูปแบบ JSON ไม่ถูกต้อง');
+  }
+  // MySQL: ข้อมูลซ้ำ (UNIQUE) / อ้างอิง FK ไม่พบ
+  if (err.code === 'ER_DUP_ENTRY') {
+    return error(res, 409, 'ข้อมูลซ้ำในระบบ');
+  }
+  if (err.code === 'ER_NO_REFERENCED_ROW_2') {
+    return error(res, 400, 'ข้อมูลอ้างอิงไม่ถูกต้อง');
+  }
+  // multer: ไฟล์ใหญ่เกิน/ผิดประเภท
+  if (err.name === 'MulterError') {
+    return error(res, 400, err.code === 'LIMIT_FILE_SIZE' ? 'ไฟล์มีขนาดใหญ่เกินกำหนด' : err.message);
   }
 
-  res.status(statusCode).json({
-    success: false,
-    error: {
-      message,
-      statusCode,
-      timestamp: new Date().toISOString()
-    }
-  });
-};
+  console.error('[ERROR]', err);
+  return error(res, 500, 'เกิดข้อผิดพลาดภายในเซิร์ฟเวอร์');
+}
 
-module.exports = { errorHandler }; 
+module.exports = { notFoundHandler, errorHandler };

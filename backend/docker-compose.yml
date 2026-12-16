@@ -1,33 +1,33 @@
+# สแตก backend แยก — ต้องรัน database/docker-compose.yml ก่อน (สร้าง network "eval-network")
+# รัน: docker compose up -d --build   → http://localhost:3000/api/health
 services:
   backend:
-    build:
-      context: .
-      dockerfile: Dockerfile
-    container_name: demo-task-backend
-    # ใช้ไฟล์ .env ที่แนบมาได้ด้วย (เลือกอย่างใดอย่างหนึ่งระหว่าง env_file กับ environment ด้านล่าง)
-    env_file:
-      - .env
+    build: .
+    image: ${REGISTRY:-172.16.3.10:5000}/eval-backend:${TAG:-latest}
+    container_name: eval-backend
     environment:
-      # ชี้ไปยัง Postgres ที่สแตก database รันอยู่ (ชื่อคอนเทนเนอร์คือ demo-task-postgres)
-      - NODE_ENV=production
-      - PORT=3000
-      - DATABASE_URL=postgresql://postgres:password@demo-task-postgres:5432/demo_task_db?schema=public
-      - JWT_SECRET=your-super-secret-jwt-key-change-in-production
-      - BCRYPT_ROUNDS=12
+      NODE_ENV: production
+      PORT: 3000
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_NAME: ${DB_NAME:-eval_db}
+      DB_USER: ${DB_USER:-eval_user}
+      DB_PASSWORD: ${DB_PASSWORD:-eval_pass}
+      JWT_SECRET: ${JWT_SECRET:?ต้องตั้งค่า JWT_SECRET ในไฟล์ .env}
+      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-8h}
+      CORS_ORIGIN: ${CORS_ORIGIN:-}
     ports:
       - "3000:3000"
+    volumes:
+      - uploads_data:/app/uploads
     networks:
-      - demo-task-net-external
-    healthcheck:
-      test: ["CMD", "node", "-e", "require('http').get('http://localhost:3000/health', (res) => { process.exit(res.statusCode === 200 ? 0 : 1) })"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 40s
+      - eval-network
     restart: unless-stopped
 
+volumes:
+  uploads_data:
+
 networks:
-  demo-task-net-external:
+  eval-network:
     external: true
-    # ชื่อนี้ต้องตรงกับ network ที่สแตก database สร้างไว้ (เช่น database_demo-task-network)
-    name: database_demo-task-network
+    name: eval-network

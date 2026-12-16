@@ -107,3 +107,11 @@ Thumbs.db
 
 # Local development
 *.local 
+# Environment (เก็บเฉพาะ .env.example ใน git)
+.env.*
+!.env.example
+
+# ไฟล์ที่ผู้ใช้อัปโหลด
+uploads/*
+!uploads/.gitkeep
+test-results.xml
