@@ -100,7 +100,6 @@ ehthumbs.db
 Thumbs.db
 
 # Docker
-.dockerignore
 
 # GitLab CI
 .gitlab-ci.yml.bak
