@@ -1,0 +1,61 @@
+# ทั้งระบบในคำสั่งเดียว:  cp .env.example .env  (แก้ JWT_SECRET)  →  docker compose up -d --build
+#   เว็บ:        http://localhost:8080
+#   phpMyAdmin: http://localhost:8081
+# เฉพาะฐานข้อมูล (ตอนพัฒนา):  docker compose up -d mysql phpmyadmin
+# init.sql ถูกรันครั้งแรกที่สร้าง volume เท่านั้น (ล้างใหม่: docker compose down -v)
+services:
+  mysql:
+    image: mariadb:11.4
+    container_name: contest-mysql
+    environment:
+      MARIADB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-rootpass}
+      MARIADB_DATABASE: ${DB_NAME:-eval_db}
+      MARIADB_USER: ${DB_USER:-eval_user}
+      MARIADB_PASSWORD: ${DB_PASSWORD:-eval_pass}
+      TZ: Asia/Bangkok
+    command: ["mariadbd", "--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"]
+    ports: ["${DB_PORT:-3306}:3306"]
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./database/init.sql:/docker-entrypoint-initdb.d/001-init.sql:ro
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      retries: 10
+    restart: unless-stopped
+
+  phpmyadmin:
+    image: phpmyadmin:5
+    container_name: contest-phpmyadmin
+    environment: { PMA_HOST: mysql }
+    ports: ["${PMA_PORT:-8081}:80"]
+    depends_on: [mysql]
+    restart: unless-stopped
+
+  backend:
+    build: ./backend
+    image: ${REGISTRY:-172.16.3.10:5000}/contest-backend:${TAG:-latest}
+    container_name: contest-backend
+    environment:
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_NAME: ${DB_NAME:-eval_db}
+      DB_USER: ${DB_USER:-eval_user}
+      DB_PASSWORD: ${DB_PASSWORD:-eval_pass}
+      JWT_SECRET: ${JWT_SECRET:?ต้องตั้งค่า JWT_SECRET ในไฟล์ .env}
+    volumes: [uploads_data:/app/uploads]
+    depends_on:
+      mysql: { condition: service_healthy }
+    restart: unless-stopped
+
+  frontend:
+    build: ./frontend
+    image: ${REGISTRY:-172.16.3.10:5000}/contest-frontend:${TAG:-latest}
+    container_name: contest-frontend
+    ports: ["${WEB_PORT:-8080}:80"]
+    depends_on: [backend]
+    restart: unless-stopped
+
+volumes:
+  mysql_data:
+  uploads_data:

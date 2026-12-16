@@ -13,6 +13,7 @@
  *   BASE_URL=http://localhost:5173 node tools/ui-check/check.mjs     # ตรวจกับ vite dev server (เห็น Vue warning)
  *   CHROME_PATH="C:\Program Files\Google\Chrome\Application\chrome.exe" node tools/ui-check/check.mjs
  *   EXTRA_PAGES=/admin/reports/evaluatees/999 node tools/ui-check/check.mjs   # เพิ่มหน้าของ admin ที่ต้องการตรวจ (คั่นด้วย ,)
+ *   PROFILE=contest BASE_URL=http://localhost:5173 node tools/ui-check/check.mjs  # ตรวจฉบับแข่ง (contest-edition) เฉพาะจอ Desktop
  *
  * สคริปต์สร้างผู้ใช้ทดสอบชั่วคราว (ผู้รับการประเมิน + กรรมการ) ในรอบที่เปิดอยู่ แล้วลบทิ้งเมื่อจบ
  */
@@ -26,10 +27,11 @@ const OUT = path.resolve(process.env.OUT_DIR || 'ui-check-output');
 const ADMIN = { email: process.env.ADMIN_EMAIL || 'admin@hr.local', password: process.env.ADMIN_PASSWORD || 'Admin@1234' };
 const PORT = 9333 + Math.floor(Math.random() * 500);
 
+const CONTEST = process.env.PROFILE === 'contest';
 const VIEWPORTS = [
   { name: 'desktop', width: 1440, height: 900, mobile: false },
   { name: 'mobile', width: 390, height: 844, mobile: true },
-];
+].filter((v) => !CONTEST || !v.mobile); // ฉบับแข่งรองรับ Desktop อย่างเดียว
 
 function chromePath() {
   if (process.env.CHROME_PATH) return process.env.CHROME_PATH;
@@ -161,21 +163,34 @@ async function main() {
   const adminSession = await login(ADMIN.email, ADMIN.password);
   const fx = await setupUsers(adminSession.token);
 
-  const scenarios = [
-    { role: 'guest', session: null, pages: ['/login'] },
-    { role: 'first-login', session: fx.changePasswordSession, pages: ['/change-password'] },
-    {
-      role: 'admin',
-      session: adminSession,
-      pages: [
-        '/', '/admin/periods', `/admin/periods/${fx.periodId}`, '/admin/assignments', '/admin/progress', '/admin/reports/summary',
-        '/admin/validation', '/admin/backup', '/admin/users', `/admin/reports/evaluatees/${fx.evaluatee.id}`, '/profile',
-        ...(process.env.EXTRA_PAGES || '').split(',').map((p) => p.trim()).filter(Boolean),
-      ],
-    },
-    { role: 'evaluatee', session: fx.evaluatee.session, pages: ['/', '/my-evaluation', '/my-report', '/profile'] },
-    { role: 'evaluator', session: fx.evaluator.session, pages: ['/', '/evaluator', `/evaluator/assignments/${fx.assignmentId}`, '/profile'] },
-  ];
+  const extra = (process.env.EXTRA_PAGES || '').split(',').map((p) => p.trim()).filter(Boolean);
+  const scenarios = CONTEST
+    ? [
+        { role: 'guest', session: null, pages: ['/login'] },
+        { role: 'first-login', session: fx.changePasswordSession, pages: ['/change-password'] },
+        {
+          role: 'admin',
+          session: adminSession,
+          pages: ['/admin', '/admin/users', '/admin/periods', '/admin/assignments', '/admin/progress', `/admin/reports/${fx.evaluatee.id}`, '/admin/backup', '/profile', ...extra],
+        },
+        { role: 'evaluatee', session: fx.evaluatee.session, pages: ['/me', '/me/report', '/profile'] },
+        { role: 'evaluator', session: fx.evaluator.session, pages: ['/evaluator', `/evaluator/${fx.assignmentId}`, '/profile'] },
+      ]
+    : [
+        { role: 'guest', session: null, pages: ['/login'] },
+        { role: 'first-login', session: fx.changePasswordSession, pages: ['/change-password'] },
+        {
+          role: 'admin',
+          session: adminSession,
+          pages: [
+            '/', '/admin/periods', `/admin/periods/${fx.periodId}`, '/admin/assignments', '/admin/progress', '/admin/reports/summary',
+            '/admin/validation', '/admin/backup', '/admin/users', `/admin/reports/evaluatees/${fx.evaluatee.id}`, '/profile',
+            ...extra,
+          ],
+        },
+        { role: 'evaluatee', session: fx.evaluatee.session, pages: ['/', '/my-evaluation', '/my-report', '/profile'] },
+        { role: 'evaluator', session: fx.evaluator.session, pages: ['/', '/evaluator', `/evaluator/assignments/${fx.assignmentId}`, '/profile'] },
+      ];
 
   const chrome = await launchChrome();
   const cdp = await connect(chrome.wsUrl);
