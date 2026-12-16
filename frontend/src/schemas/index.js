@@ -56,3 +56,66 @@ export const userSchema = isCreate =>
       .oneOf(['admin', 'evaluatee', 'evaluator']),
     password: isCreate ? strongPassword : yup.string().strip(),
   });
+
+// ───────── เฟส 2: โครงสร้างแบบประเมิน ─────────
+const dateString = label =>
+  yup
+    .string()
+    .required(`กรุณาระบุ${label}`)
+    .matches(/^\d{4}-\d{2}-\d{2}$/, `${label}ไม่ถูกต้อง`);
+
+export const periodSchema = yup.object({
+  name: yup
+    .string()
+    .trim()
+    .required('กรุณากรอกชื่อรอบการประเมิน')
+    .max(150, 'ยาวเกิน 150 ตัวอักษร'),
+  startDate: dateString('วันเริ่มต้น'),
+  endDate: dateString('วันสิ้นสุด').test(
+    'after-start',
+    'วันสิ้นสุดต้องไม่ก่อนวันเริ่มต้น',
+    (value, ctx) =>
+      !value || !ctx.parent.startDate || value >= ctx.parent.startDate
+  ),
+  isActive: yup.boolean(),
+});
+
+export const topicSchema = yup.object({
+  name: yup
+    .string()
+    .trim()
+    .required('กรุณากรอกชื่อหัวข้อ')
+    .max(255, 'ยาวเกิน 255 ตัวอักษร'),
+});
+
+/** maxWeight = น้ำหนักที่ยังกำหนดได้ในรอบนี้ (ตรวจซ้ำที่ backend อีกชั้น) */
+export const indicatorSchema = maxWeight =>
+  yup.object({
+    topicId: yup.number().required('กรุณาเลือกหัวข้อ'),
+    name: yup
+      .string()
+      .trim()
+      .required('กรุณากรอกชื่อตัวชี้วัด')
+      .max(255, 'ยาวเกิน 255 ตัวอักษร'),
+    description: yup.string().trim().nullable().max(2000, 'ยาวเกิน 2000 ตัวอักษร'),
+    weight: yup
+      .number()
+      .typeError('กรุณากรอกน้ำหนักเป็นตัวเลข')
+      .required('กรุณากรอกน้ำหนักคะแนน')
+      .moreThan(0, 'น้ำหนักต้องมากกว่า 0')
+      .max(maxWeight, `กำหนดได้ไม่เกิน ${maxWeight}`),
+    evalType: yup
+      .string()
+      .required('กรุณาเลือกรูปแบบการประเมิน')
+      .oneOf(['scale_4', 'yes_no']),
+    evidenceType: yup.string().oneOf(['any', 'pdf', 'image', 'url']),
+  });
+
+export const assignmentSchema = yup.object({
+  evaluateeId: yup.number().required('กรุณาเลือกผู้รับการประเมิน'),
+  evaluatorId: yup.number().required('กรุณาเลือกกรรมการ'),
+  committeeRole: yup
+    .string()
+    .required('กรุณาเลือกบทบาท')
+    .oneOf(['chair', 'member']),
+});

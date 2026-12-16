@@ -2,7 +2,7 @@
 
 Base URL: `http://localhost:3000/api` (ผ่าน frontend/nginx ใช้ `/api`)
 
-> สถานะเอกสาร: **เฟส 1** มี Auth และ Users ส่วนอื่นจะเพิ่มตามแผนการพัฒนา (ดูท้ายไฟล์)
+> สถานะเอกสาร: **เฟส 2** มี Auth, Users, รอบการประเมิน/หัวข้อ/ตัวชี้วัด, มอบหมายกรรมการ และรายงาน ส่วนอื่นจะเพิ่มตามแผนการพัฒนา (ดูท้ายไฟล์)
 
 ## 1. หลักการออกแบบ
 
@@ -159,11 +159,129 @@ body เหมือน POST แต่ทุกช่องไม่บังค
 #### `DELETE /users/{id}` 🛡️ ลบผู้ใช้
 ตอบ 200, 400 (ลบตัวเอง) หรือ 404 ข้อมูลการประเมินที่เกี่ยวข้องจะถูกลบตาม (ON DELETE CASCADE)
 
+### 3.4 รอบการประเมิน (Periods)
+
+`status` คำนวณจากวันที่ปัจจุบัน (เวลาไทย): `open` = เปิดประเมิน, `upcoming` = ยังไม่ถึงวันเริ่ม, `closed` = เลยวันสิ้นสุด, `inactive` = ฝ่ายบุคลากรปิดระบบเอง
+
+| Method | Path | สิทธิ์ | คำอธิบาย |
+|---|---|---|---|
+| GET | `/periods` | 🔑 | รายการรอบทั้งหมด พร้อม `topicCount`, `indicatorCount`, `totalWeight`, `assignmentCount` |
+| GET | `/periods/{id}` | 🔑 | รอบเดียว พร้อม `topics[].indicators[]` และ `totalWeight` |
+| POST | `/periods` | 🛡️ | เพิ่มรอบ |
+| PUT | `/periods/{id}` | 🛡️ | แก้ไขรอบ (ส่งเฉพาะฟิลด์ที่ต้องการแก้) |
+| DELETE | `/periods/{id}` | 🛡️ | ลบรอบ พร้อมหัวข้อ ตัวชี้วัด การมอบหมาย และคะแนนทั้งหมด |
+
+| ที่มา | ชื่อ | ชนิด | บังคับ (POST) | กฎ |
+|---|---|---|---|---|
+| body | `name` | string | ✔ | ≤ 150 ตัว |
+| body | `startDate` | string | ✔ | `YYYY-MM-DD` |
+| body | `endDate` | string | ✔ | `YYYY-MM-DD` และต้องไม่ก่อน `startDate` |
+| body | `isActive` | boolean | | ค่าเริ่มต้น `true` |
+
+```json
+// 201  POST /periods
+{ "status": "success", "message": "เพิ่มรอบการประเมินสำเร็จ",
+  "data": { "id": 2, "name": "ภาคเรียนที่ 1/2570", "startDate": "2027-05-15", "endDate": "2027-09-30",
+            "isActive": true, "status": "upcoming" } }
+// 400  วันสิ้นสุดก่อนวันเริ่ม
+{ "status": "error", "message": "วันสิ้นสุดต้องไม่ก่อนวันเริ่มต้น",
+  "errors": [{ "field": "endDate", "message": "วันสิ้นสุดต้องไม่ก่อนวันเริ่มต้น" }] }
+```
+
+### 3.5 หัวข้อการประเมิน (Topics)
+
+| Method | Path | สิทธิ์ | Body |
+|---|---|---|---|
+| POST | `/topics` | 🛡️ | `periodId`* (int), `name`* (≤ 255), `sortOrder` (int, ไม่ส่ง = ต่อท้าย) |
+| PUT | `/topics/{id}` | 🛡️ | `name`, `sortOrder` |
+| DELETE | `/topics/{id}` | 🛡️ | ลบหัวข้อพร้อมตัวชี้วัดในหัวข้อ |
+
+ดูรายการหัวข้อได้จาก `GET /periods/{id}`
+
+### 3.6 ตัวชี้วัด (Indicators)
+
+| Method | Path | สิทธิ์ | คำอธิบาย |
+|---|---|---|---|
+| GET | `/indicators?periodId=&topicId=` | 🔑 | ตัวชี้วัดของหัวข้อ หรือของรอบ (ไม่ระบุทั้งคู่ = รอบที่เปิดอยู่) |
+| POST | `/indicators` | 🛡️ | เพิ่มตัวชี้วัด |
+| PUT | `/indicators/{id}` | 🛡️ | แก้ไข (ย้ายหัวข้อได้เฉพาะภายในรอบเดียวกัน) |
+| DELETE | `/indicators/{id}` | 🛡️ | ลบ |
+
+| ที่มา | ชื่อ | ชนิด | บังคับ (POST) | กฎ |
+|---|---|---|---|---|
+| body | `topicId` | int | ✔ | ต้องมีหัวข้อนี้อยู่จริง (ไม่มีได้ 404) |
+| body | `name` | string | ✔ | ≤ 255 ตัว |
+| body | `description` | string | | ≤ 2000 ตัว |
+| body | `weight` | number | ✔ | > 0 และ ≤ 100 **และน้ำหนักรวมทั้งรอบต้องไม่เกิน 100** |
+| body | `evalType` | string | ✔ | `scale_4` (ระดับ 1–4) หรือ `yes_no` (มี = 1 / ไม่มี = 0) |
+| body | `evidenceType` | string | | `any` (ค่าเริ่มต้น) / `pdf` / `image` / `url` |
+| body | `sortOrder` | int | | ไม่ส่ง = ต่อท้าย |
+
+```json
+// 400  น้ำหนักรวมเกิน
+{ "status": "error", "message": "น้ำหนักรวมเกิน 100 (กำหนดได้อีกไม่เกิน 10)",
+  "errors": [{ "field": "weight", "message": "กำหนดได้ไม่เกิน 10" }] }
+```
+
+### 3.7 มอบหมายกรรมการ (Assignments) 🛡️
+
+| Method | Path | คำอธิบาย |
+|---|---|---|
+| GET | `/assignments?periodId=&evaluateeId=&evaluatorId=&status=` | ค้นหาการมอบหมาย (ไม่ระบุ `periodId` = รอบที่เปิดอยู่) ประธานแสดงก่อนเสมอ |
+| POST | `/assignments` | มอบหมาย: `periodId`*, `evaluateeId`*, `evaluatorId`*, `committeeRole`* (`chair` / `member`) |
+| PUT | `/assignments/{id}` | เปลี่ยนบทบาท: `committeeRole`* |
+| DELETE | `/assignments/{id}` | ยกเลิกการมอบหมาย |
+
+กฎทางธุรกิจ:
+- `evaluateeId` ต้องเป็นผู้ใช้บทบาท `evaluatee` และ `evaluatorId` ต้องเป็น `evaluator` (ไม่ตรงได้ 400 พร้อมชื่อ field)
+- กรรมการคนเดิมถูกมอบหมายให้ผู้รับการประเมินคนเดิมซ้ำไม่ได้ (409)
+- ผู้รับการประเมิน 1 คนมีประธานได้คนเดียวต่อรอบ (409)
+- เมื่อกรรมการยืนยันผลแล้ว (`status = submitted`) จะเปลี่ยนบทบาทหรือยกเลิกไม่ได้ (400)
+
+`status` ของการมอบหมาย: `pending` = ยังไม่ได้ประเมิน, `draft` = บันทึกร่างคะแนน, `submitted` = ยืนยันผลแล้ว
+
+### 3.8 รายงาน (Reports) 🛡️
+
+ทุก endpoint รับ `?periodId=` ถ้าไม่ระบุจะใช้รอบที่เปิดอยู่
+
+**สูตรคำนวณ**
+- คะแนนถ่วงน้ำหนัก = Σ (คะแนนที่ได้ ÷ คะแนนเต็มของตัวชี้วัด × น้ำหนัก) โดยคะแนนเต็มของ `scale_4` = 4 และ `yes_no` = 1
+- ผลสุดท้าย = ค่าเฉลี่ยคะแนนจากกรรมการที่ **ยืนยันผลแล้ว** เท่านั้น
+- ระดับผล: ≥ 90 ดีเยี่ยม, ≥ 80 ดีมาก, ≥ 70 ดี, ≥ 60 พอใช้, ต่ำกว่านั้น ต้องปรับปรุง
+- ร้อยละการบันทึกข้อมูล = จำนวนตัวชี้วัดที่ประเมินตนเองแล้ว ÷ จำนวนตัวชี้วัดทั้งหมด × 100
+
+| Method | Path | คำอธิบาย |
+|---|---|---|
+| GET | `/reports/progress` | ผู้รับการประเมินทุกคน: `progressPercent`, จำนวนหลักฐาน, สถานะของกรรมการแต่ละคน และ `summary` ภาพรวม |
+| GET | `/reports/evaluators` | กรรมการทุกคน: ได้รับมอบหมายกี่คน ยืนยันแล้วกี่คน และคะแนนที่ให้แต่ละคน |
+| GET | `/reports/evaluatees/{id}` | รายงานรายบุคคล: คะแนนตนเองและคะแนนจากกรรมการรายตัวชี้วัด (จัดกลุ่มตามหัวข้อ), ผลรวม, ความคิดเห็น และลายเซ็น |
+
+```json
+// 200  GET /reports/evaluatees/2  (ตัดให้สั้น)
+{ "status": "success", "message": "สำเร็จ",
+  "data": {
+    "evaluatee": { "id": 2, "fullName": "สมชาย ใจดี" },
+    "progress": { "totalIndicators": 4, "scoredCount": 3, "percent": 75 },
+    "selfResult": { "total": 67.5, "maxTotal": 100, "percent": 67.5, "scoredCount": 3 },
+    "evaluators": [
+      { "assignmentId": 1, "evaluatorName": "ประเสริฐ มั่นคง", "committeeRole": "chair", "status": "submitted",
+        "result": { "total": 67.5, "maxTotal": 100, "percent": 67.5, "scoredCount": 4 } }
+    ],
+    "final": { "total": 67.5, "percent": 67.5, "grade": "พอใช้", "evaluatorCount": 1 },
+    "topics": [ { "id": 1, "name": "ด้านการจัดการเรียนการสอน",
+      "indicators": [ { "id": 1, "name": "การจัดทำแผนการจัดการเรียนรู้", "weight": 30, "evalType": "scale_4",
+                        "maxScore": 4, "selfScore": 4, "evidenceCount": 2,
+                        "scores": [ { "assignmentId": 1, "score": 4, "comment": "แผนครบถ้วนทุกรายวิชา" } ],
+                        "averageScore": 4 } ] } ]
+  } }
+// 404  id ไม่ใช่ผู้รับการประเมิน
+{ "status": "error", "message": "ไม่พบผู้รับการประเมิน" }
+```
+
 ## 4. Endpoint ที่จะเพิ่มในเฟสถัดไป
 
 | เฟส | Endpoint |
 |---|---|
-| 2 ฝ่ายบุคลากร | `GET/POST/PUT/DELETE /periods`, `/topics`, `/indicators`, `/assignments`, `GET /reports/evaluatees/{id}` |
-| 3 ผู้รับการประเมิน | `GET /me/indicators`, `PUT /me/self-assessments/{indicatorId}`, `POST /evidences` (multipart), `DELETE /evidences/{id}` |
-| 4 กรรมการ | `GET /evaluator/assignments`, `PUT /evaluator/assignments/{id}/scores`, `POST .../signature`, `POST .../submit` |
+| 3 ผู้รับการประเมิน | `GET /me/indicators`, `PUT /me/self-assessments/{indicatorId}`, `POST /evidences` (multipart), `DELETE /evidences/{id}`, `GET /me/report` |
+| 4 กรรมการ | `GET /evaluator/assignments`, `GET /evaluator/assignments/{id}`, `PUT .../scores`, `POST .../signature`, `POST .../submit` |
 | 5 โจทย์พิเศษ | `GET /dashboard/stats`, `GET /backup`, `POST /restore` |

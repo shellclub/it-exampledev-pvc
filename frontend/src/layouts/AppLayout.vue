@@ -106,6 +106,24 @@ const MENU = [
     roles: ['admin', 'evaluatee', 'evaluator'],
   },
   {
+    to: 'admin-periods',
+    title: 'รอบและตัวชี้วัด',
+    icon: 'mdi-calendar-check',
+    roles: ['admin'],
+  },
+  {
+    to: 'admin-assignments',
+    title: 'มอบหมายกรรมการ',
+    icon: 'mdi-account-multiple-check',
+    roles: ['admin'],
+  },
+  {
+    to: 'admin-progress',
+    title: 'ติดตามและรายงานผล',
+    icon: 'mdi-chart-box-outline',
+    roles: ['admin'],
+  },
+  {
     to: 'admin-users',
     title: 'จัดการผู้ใช้งาน',
     icon: 'mdi-account-group',

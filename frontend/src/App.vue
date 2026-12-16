@@ -34,4 +34,35 @@ body {
 .v-application {
   background: rgb(var(--v-theme-background));
 }
+
+/* สั่งพิมพ์ / บันทึกเป็น PDF: ซ่อนเมนูและปุ่ม เหลือเฉพาะเนื้อหา */
+@media print {
+  @page {
+    size: A4;
+    margin: 12mm;
+  }
+  .v-navigation-drawer,
+  .v-app-bar,
+  .v-snackbar,
+  .no-print {
+    display: none !important;
+  }
+  .v-main {
+    padding: 0 !important;
+  }
+  .v-application,
+  .v-container {
+    background: white !important;
+    padding: 0 !important;
+  }
+  .print-flat {
+    box-shadow: none !important;
+    border: none !important;
+    padding: 0 !important;
+  }
+  body {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}
 </style>

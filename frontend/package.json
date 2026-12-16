@@ -2,6 +2,7 @@
   "name": "eval-frontend",
   "version": "1.0.0",
   "description": "ระบบประเมินบุคลากร - Frontend (Vue 3 + Vuetify)",
+  "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "vite build",

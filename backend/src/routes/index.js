@@ -18,4 +18,11 @@ router.use('/auth', require('./authRoutes'));
 router.use(authenticate, requirePasswordChanged);
 router.use('/users', require('./userRoutes'));
 
+const evaluation = require('./evaluationRoutes');
+router.use('/periods', evaluation.periods);
+router.use('/topics', evaluation.topics);
+router.use('/indicators', evaluation.indicators);
+router.use('/assignments', require('./assignmentRoutes'));
+router.use('/reports', require('./reportRoutes'));
+
 module.exports = router;

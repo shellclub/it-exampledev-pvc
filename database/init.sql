@@ -175,7 +175,30 @@ INSERT INTO indicators (topic_id, name, description, weight, eval_type, evidence
 (2, 'การเข้ารับการอบรมพัฒนาตนเอง', 'เข้าอบรมอย่างน้อย 20 ชั่วโมง/ปี', 20, 'scale_4', 'pdf', 1),
 (2, 'มีผลงานทางวิชาการเผยแพร่', 'มีบทความ/งานวิจัย/นวัตกรรมเผยแพร่', 20, 'yes_no', 'url', 2);
 
-INSERT INTO assignments (period_id, evaluatee_id, evaluator_id, committee_role) VALUES
-(1, 2, 4, 'chair'),
-(1, 2, 5, 'member'),
-(1, 3, 4, 'chair');
+-- teacher1: ประธาน (committee1) ยืนยันผลแล้ว, กรรมการร่วม (committee2) บันทึกร่าง
+-- teacher2: ประธาน (committee1) ยังไม่ประเมิน
+INSERT INTO assignments (period_id, evaluatee_id, evaluator_id, committee_role, status, overall_comment, submitted_at) VALUES
+(1, 2, 4, 'chair',  'submitted', 'ปฏิบัติงานได้ดี มีความตั้งใจ ควรเพิ่มการเผยแพร่ผลงานทางวิชาการ', '2026-12-10 14:30:00'),
+(1, 2, 5, 'member', 'draft',     NULL, NULL),
+(1, 3, 4, 'chair',  'pending',   NULL, NULL);
+
+-- การประเมินตนเองของ teacher1 (ทำแล้ว 3 จาก 4 ตัวชี้วัด)
+INSERT INTO self_assessments (evaluatee_id, indicator_id, score) VALUES
+(2, 1, 4),
+(2, 2, 3),
+(2, 3, 3);
+
+INSERT INTO evidences (self_assessment_id, description, url) VALUES
+(1, 'แผนการจัดการเรียนรู้รายวิชาการเขียนโปรแกรมเว็บ', 'https://example.com/lesson-plan-web'),
+(1, 'แผนการจัดการเรียนรู้รายวิชาฐานข้อมูลเบื้องต้น', 'https://example.com/lesson-plan-db'),
+(2, 'คลิปการสอนผ่าน Google Classroom', 'https://example.com/classroom'),
+(3, 'เกียรติบัตรอบรม Docker สำหรับครู 24 ชั่วโมง', 'https://example.com/cert-docker');
+
+-- คะแนนจากกรรมการ
+INSERT INTO evaluator_scores (assignment_id, indicator_id, score, comment) VALUES
+(1, 1, 4, 'แผนครบถ้วนทุกรายวิชา'),
+(1, 2, 3, NULL),
+(1, 3, 3, NULL),
+(1, 4, 0, 'ยังไม่พบผลงานเผยแพร่'),
+(2, 1, 3, NULL),
+(2, 2, 3, NULL);

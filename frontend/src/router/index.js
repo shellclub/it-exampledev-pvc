@@ -42,6 +42,36 @@ const routes = [
         component: () => import('@/views/admin/UsersView.vue'),
         meta: { title: 'จัดการผู้ใช้งาน', roles: ['admin'] },
       },
+      {
+        path: 'admin/periods',
+        name: 'admin-periods',
+        component: () => import('@/views/admin/PeriodsView.vue'),
+        meta: { title: 'รอบการประเมิน', roles: ['admin'] },
+      },
+      {
+        path: 'admin/periods/:id',
+        name: 'admin-period-detail',
+        component: () => import('@/views/admin/PeriodDetailView.vue'),
+        meta: { title: 'หัวข้อและตัวชี้วัด', roles: ['admin'] },
+      },
+      {
+        path: 'admin/assignments',
+        name: 'admin-assignments',
+        component: () => import('@/views/admin/AssignmentsView.vue'),
+        meta: { title: 'มอบหมายกรรมการ', roles: ['admin'] },
+      },
+      {
+        path: 'admin/progress',
+        name: 'admin-progress',
+        component: () => import('@/views/admin/ProgressView.vue'),
+        meta: { title: 'ติดตามการประเมิน', roles: ['admin'] },
+      },
+      {
+        path: 'admin/reports/evaluatees/:id',
+        name: 'admin-evaluatee-report',
+        component: () => import('@/views/admin/EvaluateeReportView.vue'),
+        meta: { title: 'รายงานผลการประเมินรายบุคคล', roles: ['admin'] },
+      },
     ],
   },
   {
