@@ -1,0 +1,67 @@
+# GitLab CI/CD: test → build (push image ไป Registry) → deploy (ssh ไปเครื่อง Production)
+# CI/CD Variables ที่ต้องตั้ง: SSH_PRIVATE_KEY (File), DEPLOY_HOST, DEPLOY_USER, JWT_SECRET, DB_PASSWORD
+stages: [test, build, deploy]
+
+variables:
+  REGISTRY: "172.16.3.10:5000"
+  TAG: "$CI_COMMIT_SHORT_SHA"
+
+test_backend:
+  stage: test
+  image: node:24-alpine
+  services:
+    - name: mariadb:11.4
+      alias: mysql
+  variables:
+    MARIADB_ROOT_PASSWORD: rootpass
+    MARIADB_DATABASE: eval_db
+    MARIADB_USER: eval_user
+    MARIADB_PASSWORD: eval_pass
+    DB_HOST: mysql
+    DB_NAME: eval_db
+    DB_USER: eval_user
+    DB_PASSWORD: eval_pass
+  script:
+    - cd backend && npm ci && npm test
+
+test_frontend:
+  stage: test
+  image: node:24-alpine
+  script:
+    - cd frontend && npm ci && npm run build
+
+.build:
+  stage: build
+  image: docker:27
+  services:
+    - name: docker:27-dind
+      command: ["--insecure-registry=172.16.3.10:5000"]
+  script:
+    - docker build -t $REGISTRY/contest-$SERVICE:$TAG -t $REGISTRY/contest-$SERVICE:latest ./$SERVICE
+    - docker push --all-tags $REGISTRY/contest-$SERVICE
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"
+
+build_backend:
+  extends: .build
+  variables: { SERVICE: backend }
+
+build_frontend:
+  extends: .build
+  variables: { SERVICE: frontend }
+
+deploy:
+  stage: deploy
+  image: alpine:3.20
+  script:
+    - apk add --no-cache openssh-client
+    - install -m 600 "$SSH_PRIVATE_KEY" ~/.ssh_key
+    - export SSH="ssh -i ~/.ssh_key -o StrictHostKeyChecking=no $DEPLOY_USER@$DEPLOY_HOST"
+    - $SSH "mkdir -p ~/contest/database"
+    - scp -i ~/.ssh_key -o StrictHostKeyChecking=no docker-compose.yml "$DEPLOY_USER@$DEPLOY_HOST:~/contest/"
+    - scp -i ~/.ssh_key -o StrictHostKeyChecking=no database/init.sql "$DEPLOY_USER@$DEPLOY_HOST:~/contest/database/"
+    - $SSH "cd ~/contest && printf 'TAG=$TAG\nJWT_SECRET=$JWT_SECRET\nDB_PASSWORD=$DB_PASSWORD\n' > .env && docker compose pull && docker compose up -d --no-build"
+  environment: { name: production, url: "http://$DEPLOY_HOST:8080" }
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"
+      when: manual
