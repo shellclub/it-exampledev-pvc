@@ -1,7 +1,17 @@
 วิธีการทดสอบ
-1 . กำหนด Registry IP  192.168.0.112:5000
+1 . กำหนด รูปแบบการเชื่อมต่อ
+
+  GitLab   IP  172.16.3.10:80
+
+  PortainerIP  172.16.3.10:9443
+
+  Registry IP  172.16.3.10:5000
+
+  Production IP 172.16.3.10
+
 
 2.ทำ insecure-registries  ให้ Docker Engine
+
 2.1 Docker Desktop บน Windows
 {
   "builder": {
@@ -21,25 +31,25 @@ $ sudo nano /etc/docker/daemon.json
 แล้วคัดลอกด้านล่างนี้ไปใส่
 {
   "insecure-registries": [
-    "192.168.0.112:5000"
+    "172.16.3.10:5000"
   ]
 }
 
 3. ทำการ Build และ run ตาม Step โดยอยู่ใน Directory ที่เห็น ./database ./backend ./frontend
 3.1  ทำ Database ก่อน
-docker build -t 192.168.0.112:5000/node-project-database:latest ./database
-docker push 192.168.0.112:5000/node-project-database:latest
-docker run -d --name demo-task-postgres --restart unless-stopped -e POSTGRES_DB=demo_task_db -e POSTGRES_USER=postgres -e POSTGRES_PASSWORD=password -p 5432:5432 192.168.0.112:5000/node-project-database:latest
+docker build -t 172.16.3.10:5000/node-project-database:latest ./database
+docker push 172.16.3.10:5000/node-project-database:latest
+docker run -d --name demo-task-postgres --restart unless-stopped -e POSTGRES_DB=demo_task_db -e POSTGRES_USER=postgres -e POSTGRES_PASSWORD=password -p 5432:5432 172.16.3.10:5000/node-project-database:latest
 
 3.2 ทำ Backend
-docker build -t 192.168.0.112:5000/node-project-backend:latest ./backend
-docker push 192.168.0.112:5000/node-project-backend:latest
-docker run -d --name demo-task-backend --restart unless-stopped -e DATABASE_URL=postgresql://postgres:password@host.docker.internal:5432/demo_task_db?schema=public -p 3000:3000 192.168.0.112:5000/node-project-backend:latest
+docker build -t 172.16.3.10:5000/node-project-backend:latest ./backend
+docker push 172.16.3.10:5000/node-project-backend:latest
+docker run -d --name demo-task-backend --restart unless-stopped -e DATABASE_URL=postgresql://postgres:password@host.docker.internal:5432/demo_task_db?schema=public -p 3000:3000 172.16.3.10:5000/node-project-backend:latest
 
 3.3 ทำ Frontend
-docker build -t 192.168.0.112:5000/node-project-frontend:latest ./frontend
-docker push 192.168.0.112:5000/node-project-frontend:latest
-docker run -d --name demo-task-frontend --restart unless-stopped -p 8080:80 192.168.0.112:5000/node-project-frontend:latest
+docker build -t 172.16.3.10:5000/node-project-frontend:latest ./frontend
+docker push 172.16.3.10:5000/node-project-frontend:latest
+docker run -d --name demo-task-frontend --restart unless-stopped -p 8080:80 172.16.3.10:5000/node-project-frontend:latest
 
 3.4 ทดสอบโดยเปิด Browser แล้วเรียกผ่าน Port 8080
 

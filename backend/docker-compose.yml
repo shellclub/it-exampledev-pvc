@@ -1,19 +1,23 @@
-version: '3.8'
-
 services:
   backend:
-    image: registry.gitlab.com/your-username/demo-task-backend:latest
+    build:
+      context: .
+      dockerfile: Dockerfile
     container_name: demo-task-backend
-    ports:
-      - "3000:3000"
+    # ใช้ไฟล์ .env ที่แนบมาได้ด้วย (เลือกอย่างใดอย่างหนึ่งระหว่าง env_file กับ environment ด้านล่าง)
+    env_file:
+      - .env
     environment:
+      # ชี้ไปยัง Postgres ที่สแตก database รันอยู่ (ชื่อคอนเทนเนอร์คือ demo-task-postgres)
       - NODE_ENV=production
       - PORT=3000
-      - DATABASE_URL=postgresql://postgres:password@postgres:5432/demo_task_db?schema=public
+      - DATABASE_URL=postgresql://postgres:password@demo-task-postgres:5432/demo_task_db?schema=public
       - JWT_SECRET=your-super-secret-jwt-key-change-in-production
       - BCRYPT_ROUNDS=12
+    ports:
+      - "3000:3000"
     networks:
-      - demo-task-network
+      - demo-task-net-external
     healthcheck:
       test: ["CMD", "node", "-e", "require('http').get('http://localhost:3000/health', (res) => { process.exit(res.statusCode === 200 ? 0 : 1) })"]
       interval: 30s
@@ -21,32 +25,9 @@ services:
       retries: 3
       start_period: 40s
     restart: unless-stopped
-    depends_on:
-      - postgres
-
-  postgres:
-    image: postgres:15-alpine
-    container_name: demo-task-postgres
-    environment:
-      POSTGRES_DB: demo_task_db
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: password
-    ports:
-      - "5432:5432"
-    volumes:
-      - postgres_data:/var/lib/postgresql/data
-    networks:
-      - demo-task-network
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-    restart: unless-stopped
-
-volumes:
-  postgres_data:
 
 networks:
-  demo-task-network:
-    driver: bridge 
+  demo-task-net-external:
+    external: true
+    # ชื่อนี้ต้องตรงกับ network ที่สแตก database สร้างไว้ (เช่น database_demo-task-network)
+    name: database_demo-task-network
