@@ -37,6 +37,41 @@ async function loginAs(email, password) {
   return res.body.data.token;
 }
 
+/**
+ * ส่ง multipart/form-data (อัปโหลดไฟล์) ด้วย FormData ที่มากับ Node
+ * file = { field, name, type, content }
+ */
+async function apiForm(method, path, { token, fields = {}, file } = {}) {
+  const form = new FormData();
+  Object.entries(fields).forEach(([k, v]) => form.append(k, v));
+  if (file) form.append(file.field, new Blob([file.content], { type: file.type }), file.name);
+  const headers = token ? { Authorization: `Bearer ${token}` } : {};
+  const res = await fetch(baseUrl + path, { method, headers, body: form });
+  return { status: res.status, body: await res.json() };
+}
+
+/** ดึงไฟล์ static (เช่น /uploads/...) */
+async function getRaw(urlPath) {
+  const res = await fetch(baseUrl.replace(/\/api$/, '') + urlPath);
+  return { status: res.status, type: res.headers.get('content-type') };
+}
+
 const ADMIN = { email: 'admin@hr.local', password: 'Admin@1234' };
 
-module.exports = { start, stop, api, loginAs, ADMIN, pool };
+/** สร้างผู้ใช้ใหม่ผ่าน API แล้วเปลี่ยนรหัสผ่านครั้งแรกให้เรียบร้อย → { id, email, token } */
+async function createUser(adminToken, role, label) {
+  const email = `${label}.${Date.now()}.${Math.random().toString(36).slice(2, 6)}@test.local`;
+  const created = await api('POST', '/users', {
+    token: adminToken,
+    body: { email, password: 'Init1234', fullName: `ทดสอบ ${label}`, position: 'ครู', department: 'แผนกทดสอบ', role },
+  });
+  if (created.status !== 201) throw new Error(`สร้างผู้ใช้ไม่สำเร็จ: ${created.body.message}`);
+  const first = await loginAs(email, 'Init1234');
+  const changed = await api('PUT', '/auth/change-password', {
+    token: first,
+    body: { currentPassword: 'Init1234', newPassword: 'Ready1234' },
+  });
+  return { id: created.body.data.id, email, token: changed.body.data.token };
+}
+
+module.exports = { start, stop, api, apiForm, getRaw, loginAs, createUser, ADMIN, pool };

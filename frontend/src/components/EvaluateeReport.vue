@@ -214,8 +214,8 @@
           </div>
           <div class="text-center mt-4">
             <img
-              v-if="e.signaturePath"
-              :src="e.signaturePath"
+              v-if="e.signatureUrl"
+              :src="e.signatureUrl"
               alt="ลายเซ็น"
               class="signature"
             />

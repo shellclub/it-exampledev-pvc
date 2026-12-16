@@ -69,8 +69,34 @@ const routes = [
       {
         path: 'admin/reports/evaluatees/:id',
         name: 'admin-evaluatee-report',
-        component: () => import('@/views/admin/EvaluateeReportView.vue'),
+        component: () => import('@/views/ReportView.vue'),
         meta: { title: 'รายงานผลการประเมินรายบุคคล', roles: ['admin'] },
+      },
+      // ───── ผู้รับการประเมิน ─────
+      {
+        path: 'my-evaluation',
+        name: 'my-evaluation',
+        component: () => import('@/views/evaluatee/MyEvaluationView.vue'),
+        meta: { title: 'ประเมินตนเอง', roles: ['evaluatee'] },
+      },
+      {
+        path: 'my-report',
+        name: 'my-report',
+        component: () => import('@/views/ReportView.vue'),
+        meta: { title: 'รายงานผลการประเมินของฉัน', roles: ['evaluatee'] },
+      },
+      // ───── กรรมการ ─────
+      {
+        path: 'evaluator',
+        name: 'evaluator-assignments',
+        component: () => import('@/views/evaluator/MyAssignmentsView.vue'),
+        meta: { title: 'รายชื่อผู้รับการประเมิน', roles: ['evaluator'] },
+      },
+      {
+        path: 'evaluator/assignments/:id',
+        name: 'evaluator-evaluate',
+        component: () => import('@/views/evaluator/EvaluateView.vue'),
+        meta: { title: 'ประเมินผู้รับการประเมิน', roles: ['evaluator'] },
       },
     ],
   },

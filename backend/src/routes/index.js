@@ -24,5 +24,7 @@ router.use('/topics', evaluation.topics);
 router.use('/indicators', evaluation.indicators);
 router.use('/assignments', require('./assignmentRoutes'));
 router.use('/reports', require('./reportRoutes'));
+router.use('/me', require('./meRoutes'));
+router.use('/evaluator', require('./evaluatorRoutes'));
 
 module.exports = router;

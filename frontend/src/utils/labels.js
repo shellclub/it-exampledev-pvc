@@ -88,3 +88,18 @@ export function scoreText(score, evalType) {
   if (evalType === 'yes_no') return score ? 'มี' : 'ไม่มี';
   return String(score);
 }
+
+// สถานะรายตัวชี้วัดของผู้รับการประเมิน (เกณฑ์ 5.2.7)
+export const INDICATOR_STATUS = {
+  complete: { label: 'ครบถ้วน', color: 'success', icon: 'mdi-check-circle' },
+  partial: { label: 'ยังไม่ครบ', color: 'warning', icon: 'mdi-progress-alert' },
+  empty: { label: 'ยังไม่บันทึก', color: 'grey', icon: 'mdi-circle-outline' },
+};
+
+/** ชนิดไฟล์ที่เลือกได้ตาม "หลักฐานที่ใช้แนบ" ของตัวชี้วัด */
+export const EVIDENCE_ACCEPT = {
+  any: '.pdf,.jpg,.jpeg,.png,.webp',
+  pdf: '.pdf',
+  image: '.jpg,.jpeg,.png,.webp',
+  url: '',
+};

@@ -1,4 +1,5 @@
 const { query } = require('../config/db');
+const { fileUrl } = require('../utils/files');
 
 function toAssignment(row) {
   if (!row) return null;
@@ -15,6 +16,7 @@ function toAssignment(row) {
     status: row.status,
     overallComment: row.overall_comment,
     signaturePath: row.signature_path,
+    signatureUrl: fileUrl(row.signature_path),
     submittedAt: row.submitted_at,
     createdAt: row.created_at,
   };

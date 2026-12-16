@@ -1,4 +1,5 @@
 const { error } = require('../utils/response');
+const { relativeFromUpload, removeUpload } = require('../utils/files');
 
 /** route ที่ไม่มีอยู่ → 404 */
 function notFoundHandler(req, res) {
@@ -8,6 +9,9 @@ function notFoundHandler(req, res) {
 /** จัดการ error ทุกชนิดในที่เดียว (Exception Handling) */
 // eslint-disable-next-line no-unused-vars
 function errorHandler(err, req, res, next) {
+  // request ล้มเหลว → ลบไฟล์ที่ multer บันทึกไว้แล้ว ไม่ให้เหลือไฟล์ขยะ
+  if (req.file) removeUpload(relativeFromUpload(req.file));
+
   // error ที่เราตั้งใจโยนเอง (AppError)
   if (err.statusCode) {
     return error(res, err.statusCode, err.message, err.errors);

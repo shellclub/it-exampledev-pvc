@@ -130,6 +130,24 @@ const MENU = [
     roles: ['admin'],
   },
   {
+    to: 'my-evaluation',
+    title: 'ประเมินตนเอง',
+    icon: 'mdi-clipboard-account',
+    roles: ['evaluatee'],
+  },
+  {
+    to: 'my-report',
+    title: 'รายงานของฉัน',
+    icon: 'mdi-file-chart',
+    roles: ['evaluatee'],
+  },
+  {
+    to: 'evaluator-assignments',
+    title: 'ประเมินผู้รับการประเมิน',
+    icon: 'mdi-clipboard-check-multiple',
+    roles: ['evaluator'],
+  },
+  {
     to: 'profile',
     title: 'ข้อมูลส่วนตัว',
     icon: 'mdi-account-circle',

@@ -2,7 +2,7 @@
 
 Base URL: `http://localhost:3000/api` (ผ่าน frontend/nginx ใช้ `/api`)
 
-> สถานะเอกสาร: **เฟส 2** มี Auth, Users, รอบการประเมิน/หัวข้อ/ตัวชี้วัด, มอบหมายกรรมการ และรายงาน ส่วนอื่นจะเพิ่มตามแผนการพัฒนา (ดูท้ายไฟล์)
+> สถานะเอกสาร: **เฟส 4** ครบทั้ง 3 บทบาท (ฝ่ายบุคลากร, ผู้รับการประเมิน, กรรมการ) ส่วนโจทย์พิเศษจะเพิ่มในเฟส 5
 
 ## 1. หลักการออกแบบ
 
@@ -278,10 +278,97 @@ body เหมือน POST แต่ทุกช่องไม่บังค
 { "status": "error", "message": "ไม่พบผู้รับการประเมิน" }
 ```
 
+### 3.9 ผู้รับการประเมิน (Me) — บทบาท `evaluatee` เท่านั้น
+
+ทำงานกับข้อมูลของผู้ที่ login อยู่เท่านั้น ไม่มี id ของผู้ใช้ใน URL จึงเข้าถึงข้อมูลคนอื่นไม่ได้
+การบันทึกและแก้ไขทำได้เฉพาะเมื่อรอบมีสถานะ `open` ถ้าไม่ใช่จะตอบ **403** พร้อมเหตุผล
+
+| Method | Path | คำอธิบาย |
+|---|---|---|
+| GET | `/me/evaluation?periodId=` | แบบประเมินของฉัน: หัวข้อ → ตัวชี้วัด (`selfScore`, `evidences[]`, `status`), `progress`, `selfResult`, `committees[]` (ความเห็นแสดงเฉพาะกรรมการที่ยืนยันผลแล้ว), `canEdit` |
+| PUT | `/me/self-assessments/{indicatorId}` | กรอกหรือแก้คะแนนตนเอง body: `{ "score": 3 }` (`null` = ล้างคะแนน) |
+| POST | `/me/indicators/{indicatorId}/evidences` | เพิ่มรายละเอียดหรือหลักฐาน (**multipart/form-data**) |
+| PUT | `/me/evidences/{id}` | แก้ `description`, `url` (ถ้าต้องการเปลี่ยนไฟล์ให้ลบแล้วเพิ่มใหม่) |
+| DELETE | `/me/evidences/{id}` | ลบหลักฐาน พร้อมไฟล์บนเซิร์ฟเวอร์ |
+| GET | `/me/report?periodId=` | รายงานของฉัน (รูปแบบเดียวกับ 3.8 แต่แสดงเฉพาะกรรมการที่ยืนยันผลแล้ว) ใช้สำหรับ Export PDF |
+
+**สถานะรายตัวชี้วัด (`status`)**: `complete` = มีคะแนนและหลักฐาน, `partial` = มีอย่างใดอย่างหนึ่ง, `empty` = ยังไม่บันทึก
+
+**POST `/me/indicators/{indicatorId}/evidences`** (multipart/form-data)
+
+| ที่มา | ชื่อ | ชนิด | กฎ |
+|---|---|---|---|
+| path | `indicatorId` | int | |
+| form | `description` | text | ≤ 2000 ตัว |
+| form | `url` | text | ขึ้นต้นด้วย `http://` หรือ `https://`, ≤ 500 ตัว |
+| form | `file` | file | `.pdf .jpg .jpeg .png .webp` ไม่เกิน 5 MB |
+
+- ต้องส่งอย่างน้อย 1 อย่าง และ 1 ตัวชี้วัดมีได้หลายรายการ
+- ไฟล์หรือลิงก์ต้องตรงกับ `evidenceType` ของตัวชี้วัด (`pdf`, `image`, `url`, `any`) ถ้าไม่ตรงได้ 400 และไฟล์ที่อัปโหลดจะถูกลบทิ้ง
+
+```bash
+curl -X POST http://localhost:3000/api/me/indicators/1/evidences \
+  -H "Authorization: Bearer <token>" \
+  -F "description=แผนการสอนวิชาเว็บ" \
+  -F "file=@lesson-plan.pdf;type=application/pdf"
+```
+```json
+// 201
+{ "status": "success", "message": "เพิ่มหลักฐานแล้ว",
+  "data": { "id": 5, "indicatorId": 1, "description": "แผนการสอนวิชาเว็บ", "url": null,
+            "fileUrl": "/uploads/evidences/1797393278253-07fbcdcbabe07e9d.pdf", "fileType": "pdf",
+            "originalName": "lesson-plan.pdf" } }
+// 400
+{ "status": "error", "message": "ตัวชี้วัดนี้กำหนดให้แนบไฟล์ PDF เท่านั้น" }
+// 403
+{ "status": "error", "message": "หมดเวลาการประเมินแล้ว — ไม่สามารถบันทึกข้อมูลได้" }
+```
+
+### 3.10 กรรมการผู้ประเมิน (Evaluator) — บทบาท `evaluator` เท่านั้น
+
+เข้าถึงได้เฉพาะการมอบหมายของตนเอง ถ้าเปิดของกรรมการคนอื่นจะได้ **403**
+
+| Method | Path | คำอธิบาย |
+|---|---|---|
+| GET | `/evaluator/assignments?periodId=` | ผู้รับการประเมินที่ต้องประเมิน พร้อมสถานะ ความคืบหน้า คะแนน และ `summary` แยกตามสถานะ |
+| GET | `/evaluator/assignments/{id}` | ข้อมูลผู้รับการประเมิน, ตัวชี้วัด (`selfScore`, `evidences[]`, `evaluatorScore`, `evaluatorComment`), `evaluatorResult`, `grade`, `missing[]`, `readyToSubmit`, `canEdit` |
+| PUT | `/evaluator/assignments/{id}` | ให้คะแนน, เขียนความเห็น และบันทึกร่าง (สถานะเปลี่ยนเป็น `draft`) แก้ไขซ้ำได้จนกว่าจะยืนยัน |
+| POST | `/evaluator/assignments/{id}/signature` | แนบลายเซ็น (multipart, ฟิลด์ `signature`, รูป PNG/JPG/WEBP ไม่เกิน 2 MB) แทนที่ลายเซ็นเดิม |
+| POST | `/evaluator/assignments/{id}/submit` | ยืนยันและส่งผล หลังจากนี้แก้ไขไม่ได้ |
+
+**PUT `/evaluator/assignments/{id}`** body (JSON):
+
+```json
+{
+  "scores": [
+    { "indicatorId": 1, "score": 4, "comment": "แผนครบถ้วน" },
+    { "indicatorId": 4, "score": 1 }
+  ],
+  "overallComment": "ปฏิบัติงานได้ดี ควรเพิ่มการเผยแพร่ผลงาน"
+}
+```
+- `score`: `scale_4` ใช้ 1–4, `yes_no` ใช้ 0 หรือ 1, `null` = ยังไม่ให้คะแนน
+- ส่งเฉพาะตัวชี้วัดที่ต้องการบันทึกก็ได้ ระบบใช้ upsert
+- บันทึกคะแนนทั้งชุดใน transaction เดียว ถ้าข้อใดผิดจะไม่บันทึกเลยสักข้อ
+
+**เงื่อนไขการยืนยันผล** (ถ้าไม่ครบได้ 400 และ `errors` บอกสิ่งที่ขาด):
+1. ให้คะแนนครบทุกตัวชี้วัด
+2. มีความคิดเห็นสรุป
+3. แนบลายเซ็นแล้ว
+4. รอบอยู่ในสถานะเปิด
+
+```json
+// 400  POST /evaluator/assignments/3/submit
+{ "status": "error", "message": "ข้อมูลยังไม่ครบ ไม่สามารถยืนยันผลได้",
+  "errors": [ { "field": "scores", "message": "ยังไม่ได้ให้คะแนน 2 ตัวชี้วัด" },
+              { "field": "signature", "message": "ยังไม่ได้แนบลายเซ็น" } ] }
+```
+
+> **หมายเหตุด้านความปลอดภัยของไฟล์**: ไฟล์ใน `/uploads` เปิดได้โดยไม่ต้องใช้ token เพราะลิงก์ในหน้าเว็บแนบ header ไม่ได้
+> แต่ชื่อไฟล์ถูกสุ่มใหม่ (เวลา + 16 hex) จึงเดา URL ไม่ได้ ถ้าต้องการปลอดภัยกว่านี้ให้ทำ endpoint ดาวน์โหลดที่ตรวจ JWT แทน
+
 ## 4. Endpoint ที่จะเพิ่มในเฟสถัดไป
 
 | เฟส | Endpoint |
 |---|---|
-| 3 ผู้รับการประเมิน | `GET /me/indicators`, `PUT /me/self-assessments/{indicatorId}`, `POST /evidences` (multipart), `DELETE /evidences/{id}`, `GET /me/report` |
-| 4 กรรมการ | `GET /evaluator/assignments`, `GET /evaluator/assignments/{id}`, `PUT .../scores`, `POST .../signature`, `POST .../submit` |
 | 5 โจทย์พิเศษ | `GET /dashboard/stats`, `GET /backup`, `POST /restore` |

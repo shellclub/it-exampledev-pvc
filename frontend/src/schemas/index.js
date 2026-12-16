@@ -119,3 +119,13 @@ export const assignmentSchema = yup.object({
     .required('กรุณาเลือกบทบาท')
     .oneOf(['chair', 'member']),
 });
+
+// ───────── เฟส 3: หลักฐาน ─────────
+export const evidenceSchema = yup.object({
+  description: yup.string().trim().max(2000, 'ยาวเกิน 2000 ตัวอักษร'),
+  url: yup
+    .string()
+    .trim()
+    .max(500, 'ยาวเกิน 500 ตัวอักษร')
+    .matches(/^(https?:\/\/.+)?$/, 'ลิงก์ต้องขึ้นต้นด้วย http:// หรือ https://'),
+});

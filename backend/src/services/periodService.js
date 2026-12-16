@@ -21,6 +21,14 @@ async function resolvePeriod(periodId) {
   return period;
 }
 
+/** บันทึก/แก้ไขข้อมูลการประเมินได้เฉพาะช่วงที่รอบเปิดอยู่ */
+function assertOpen(period) {
+  if (period.status !== 'open') {
+    const reason = { upcoming: 'ยังไม่ถึงช่วงเวลาการประเมิน', closed: 'หมดเวลาการประเมินแล้ว', inactive: 'ระบบปิดการประเมินแล้ว' };
+    throw AppError.forbidden(`${reason[period.status]} — ไม่สามารถบันทึกข้อมูลได้`);
+  }
+}
+
 function assertDateRange(startDate, endDate) {
   if (startDate && endDate && endDate < startDate) {
     throw AppError.badRequest('วันสิ้นสุดต้องไม่ก่อนวันเริ่มต้น', [
@@ -130,6 +138,7 @@ async function deleteIndicator(id) {
 
 module.exports = {
   resolvePeriod,
+  assertOpen,
   getPeriodOrFail,
   listPeriods,
   getPeriodDetail,

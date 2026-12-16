@@ -124,18 +124,22 @@ async function byEvaluator(periodId) {
   return { period, totalIndicators: indicators.length, items };
 }
 
-/** รายงานผลการประเมินรายบุคคล (เกณฑ์ 5.1.10, 5.1.13) */
-async function evaluateeReport(evaluateeId, periodId) {
+/**
+ * รายงานผลการประเมินรายบุคคล (เกณฑ์ 5.1.10, 5.1.13)
+ * onlySubmitted = true → แสดงเฉพาะกรรมการที่ยืนยันผลแล้ว (มุมมองของผู้รับการประเมิน ไม่ให้เห็นคะแนนร่าง)
+ */
+async function evaluateeReport(evaluateeId, periodId, { onlySubmitted = false } = {}) {
   const user = await userRepository.findById(evaluateeId);
   if (!user || user.role !== 'evaluatee') throw AppError.notFound('ไม่พบผู้รับการประเมิน');
   const period = await periodService.resolvePeriod(periodId);
 
-  const [indicators, selfRows, assignments, scoreRows] = await Promise.all([
+  const [indicators, selfRows, allAssignments, scoreRows] = await Promise.all([
     indicatorRepository.findByPeriod(period.id),
     reportRepository.findSelfAssessments(period.id, evaluateeId),
     assignmentRepository.findAll({ periodId: period.id, evaluateeId }),
     reportRepository.findEvaluatorScores(period.id, evaluateeId),
   ]);
+  const assignments = onlySubmitted ? allAssignments.filter((a) => a.status === 'submitted') : allAssignments;
 
   const selfByIndicator = new Map(selfRows.map((r) => [r.indicator_id, r]));
   const selfScores = new Map(selfRows.filter((r) => r.score !== null).map((r) => [r.indicator_id, r.score]));
@@ -150,7 +154,7 @@ async function evaluateeReport(evaluateeId, periodId) {
     committeeRole: a.committeeRole,
     status: a.status,
     overallComment: a.overallComment,
-    signaturePath: a.signaturePath,
+    signatureUrl: a.signatureUrl,
     submittedAt: a.submittedAt,
     result: resultFor(indicators, scoresByAssignment.get(a.id) || new Map()),
   }));
