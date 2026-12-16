@@ -1,0 +1,40 @@
+# ฐานข้อมูลสำหรับแข่งจำลอง (แบบเดียวกับที่สนามเตรียมให้)
+#   docker compose up -d
+#   MariaDB:    localhost:3306  (eval_user / eval_pass, database eval_db)
+#   phpMyAdmin: http://localhost:8081
+# ไฟล์ database/init.sql จะถูกรันครั้งแรกที่สร้าง volume (ลบ volume: docker compose down -v)
+services:
+  mysql:
+    image: mariadb:11.4
+    container_name: mock-mysql
+    environment:
+      MARIADB_ROOT_PASSWORD: rootpass
+      MARIADB_DATABASE: eval_db
+      MARIADB_USER: eval_user
+      MARIADB_PASSWORD: eval_pass
+      TZ: Asia/Bangkok
+    command: ["mariadbd", "--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"]
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./database/init.sql:/docker-entrypoint-initdb.d/001-init.sql:ro
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  phpmyadmin:
+    image: phpmyadmin:5
+    container_name: mock-phpmyadmin
+    environment:
+      PMA_HOST: mysql
+    ports:
+      - "8081:80"
+    depends_on: [mysql]
+    restart: unless-stopped
+
+volumes:
+  mysql_data:

@@ -104,6 +104,8 @@ npm run dev
 │   ├── design/               # ผังงาน, ER/Class Diagram, Wireframe (.drawio + ภาพตัวอย่าง) — ส่วนที่ 1–3
 │   ├── API.md                # เอกสาร RESTful API (เกณฑ์ส่วนที่ 4 และข้อ 6.9–6.10)
 │   └── DEPLOY.md             # Registry, GitLab CI/CD, SSH
+├── starter/                  # โครงตั้งต้นสำหรับแข่งจำลอง (ไม่มีโค้ดเฉลย) — สร้าง repo ด้วย tools/new-mock-repo.sh
+├── tools/                    # ui-check (ตรวจ DevTools/Responsive), new-mock-repo.sh
 ├── docker-compose.yml        # รันทั้งระบบ
 └── .gitlab-ci.yml
 ```
